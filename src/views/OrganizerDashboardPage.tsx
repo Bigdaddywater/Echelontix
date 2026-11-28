@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { 
   TrendingUp, 
@@ -20,7 +20,8 @@ import {
   Globe,
   Radio,
   CreditCard,
-  ChevronRight
+  ChevronRight,
+  Pencil
 } from 'lucide-react';
 import { EventItem, UserProfile } from '../types';
 import { formatNaira, formatUSD, formatDate } from '../utils/formatters';
@@ -28,6 +29,7 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EventCalendarView } from '../components/calendar/EventCalendarView';
 import { LiveTrafficAnalytics } from '../components/dashboard/LiveTrafficAnalytics';
+import { EditEventModal } from '../components/shared/EditEventModal';
 
 export interface OrganizerDashboardPageProps {
   currentUser: UserProfile | null;
@@ -36,6 +38,7 @@ export interface OrganizerDashboardPageProps {
   onOpenCreateEvent: () => void;
   onOpenScanner: () => void;
   onSelectEvent: (event: EventItem) => void;
+  onUpdateEvent: (event: EventItem) => void;
 }
 
 export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
@@ -45,10 +48,18 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
   onOpenCreateEvent,
   onOpenScanner,
   onSelectEvent,
+  onUpdateEvent,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'traffic' | 'calendar' | 'attendees'>('overview');
   const [selectedEventId, setSelectedEventId] = useState<string>(events[0]?.id || '');
   const activeEvent = events.find((e) => e.id === selectedEventId) || events[0];
+  const [eventToEdit, setEventToEdit] = useState<EventItem | null>(null);
+
+  useEffect(() => {
+    if (!events.some((event) => event.id === selectedEventId)) {
+      setSelectedEventId(events[0]?.id || '');
+    }
+  }, [events, selectedEventId]);
 
   // Calculated Real-time Metrics
   const grossSalesNGN = 24850000;
@@ -304,6 +315,21 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
               </button>
             </div>
 
+            {events.length === 0 ? (
+              <div className="mt-4 rounded-xl border border-white/8 bg-[#11111A] p-6 text-center">
+                <p className="text-sm font-semibold text-white">No events created with this organizer account yet.</p>
+                <p className="mt-1 text-xs text-zinc-400">Create an event to manage and edit its details here.</p>
+                <Button
+                  size="sm"
+                  variant="gold"
+                  onClick={onOpenCreateEvent}
+                  leftIcon={<PlusCircle className="w-3.5 h-3.5" />}
+                  className="mt-4"
+                >
+                  Create New Event
+                </Button>
+              </div>
+            ) : (
             <div className="space-y-3 mt-4">
               {events.slice(0, 4).map((ev) => {
                 const isSelected = ev.id === activeEvent?.id;
@@ -347,6 +373,17 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
+                          setEventToEdit(ev);
+                        }}
+                        className="p-2 rounded-lg bg-white/5 hover:bg-[#E5A93C]/15 text-zinc-300 hover:text-[#FDE68A]"
+                        title="Edit Event Details"
+                        aria-label={`Edit ${ev.title}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
                           onSelectEvent(ev);
                         }}
                         className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white"
@@ -359,6 +396,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                 );
               })}
             </div>
+            )}
           </div>
 
           {/* Ticket Tier Breakdown for Active Event */}
@@ -556,6 +594,16 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
           </div>
         </div>
       )}
+
+      <EditEventModal
+        event={eventToEdit}
+        isOpen={Boolean(eventToEdit)}
+        onClose={() => setEventToEdit(null)}
+        onSave={(updatedEvent) => {
+          onUpdateEvent(updatedEvent);
+          setEventToEdit(null);
+        }}
+      />
 
     </div>
   );

@@ -4,6 +4,7 @@ import { Sparkles, ArrowRight, Flame, Trophy, Compass, Ticket, Music, Globe, Che
 import { EventItem } from '../../types';
 import { EventCard } from '../cards/EventCard';
 import { Button } from '../ui/Button';
+import { isEventPast } from '../../utils/formatters';
 
 export interface FeaturedEventsProps {
   events: EventItem[];
@@ -46,7 +47,8 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
     { id: 'nightlife', label: '🍸 Lagos Nightlife' },
   ] as const;
 
-  const filteredEvents = events.filter((ev) => {
+  const upcomingEvents = events.filter((event) => !isEventPast(event.date));
+  const filteredEvents = upcomingEvents.filter((ev) => {
     if (activeTab === 'detty') return ev.isDettyDecember || ev.tags.includes('DettyDecember');
     if (activeTab === 'campus') return ev.category === 'Campus' || ev.location.isCampus;
     if (activeTab === 'vip') return ev.isVIPExclusive || ev.category === 'VIP & Luxury' || ev.startingPrice >= 30000;
@@ -86,7 +88,7 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
             rightIcon={<ArrowRight className="w-4 h-4 text-[#E5A93C]" />}
             className="self-start md:self-auto text-xs sm:text-sm font-bold border-[#E5A93C]/40 hover:border-[#E5A93C]"
           >
-            Explore All Events ({events.length})
+            Explore All Events ({upcomingEvents.length})
           </Button>
         </div>
 
@@ -138,7 +140,7 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
         {filteredEvents.length === 0 && (
           <div className="py-12 sm:py-16 text-center bg-[#0E0E16] rounded-2xl sm:rounded-3xl border border-white/10 p-6 sm:p-8">
             <Compass className="w-10 h-10 sm:w-12 sm:h-12 text-[#E5A93C] mx-auto mb-3 opacity-60" />
-            <h3 className="text-base sm:text-lg font-bold text-white mb-1">No events in this category yet</h3>
+            <h3 className="text-base sm:text-lg font-bold text-white mb-1">No upcoming events in this category</h3>
             <p className="text-xs text-zinc-400 max-w-sm mx-auto mb-4">
               Switch filters or explore our full calendar for more dates.
             </p>

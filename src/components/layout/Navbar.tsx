@@ -13,7 +13,6 @@ import {
   Users, 
   Sparkles,
   LayoutDashboard,
-  ShieldCheck,
   QrCode,
   Lock,
   ChevronDown
@@ -86,15 +85,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
           
           {/* Brand Logo */}
           <button
             id="brand-logo-btn"
             onClick={() => handleNavClick('home')}
-            className="flex items-center gap-3 group text-left cursor-pointer focus:outline-none"
+            className="flex shrink-0 items-center gap-3 group text-left cursor-pointer focus:outline-none"
           >
-            <div className="relative w-6 h-9 sm:w-10 sm:h-10 rounded-xl bg-linear-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/40 p-1.5 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
+            <div className="relative w-6 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-linear-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/40 p-1.5 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
               <img
                 src="/logo.jpg"
                 alt="Echelontix logo"
@@ -104,7 +103,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5">
-                <span className="font-serif text-lg sm:text-xl font-extrabold tracking-[0.16em] text-white group-hover:text-gold-bright transition-colors">
+                <span className="whitespace-nowrap font-serif text-lg sm:text-xl font-extrabold tracking-[0.16em] text-white group-hover:text-gold-bright transition-colors">
                   ECHELON<span className="text-[#E5A93C]">TIX</span>
                 </span>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#E5A93C] animate-pulse" />
@@ -193,13 +192,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <QrCode className="w-3.5 h-3.5 text-blue-400" />
                       <span>Door Marshal Scanner</span>
                     </button>
-                    <button
-                      onClick={() => handleNavClick('admin')}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Super Admin Moderation</span>
-                    </button>
                     <div className="h-px bg-white/10 my-1" />
                     <div className="text-[10px] font-mono uppercase text-zinc-500 px-2.5 py-1">
                       Onboarding Flow
@@ -225,14 +217,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
             
             {/* Quick Search */}
             <button
               id="navbar-search-btn"
               onClick={() => handleNavClick('explore')}
               aria-label="Search events"
-              className="p-2 sm:px-3 sm:py-1.5 text-xs font-medium text-zinc-300 bg-[#14141E]/80 hover:bg-[#1C1C2A] border border-white/10 hover:border-[#E5A93C]/40 rounded-xl flex items-center gap-2 transition-all cursor-pointer"
+              className="shrink-0 p-2 sm:px-3 sm:py-1.5 text-xs font-medium text-zinc-300 bg-[#14141E]/80 hover:bg-[#1C1C2A] border border-white/10 hover:border-[#E5A93C]/40 rounded-xl flex items-center gap-2 transition-all cursor-pointer"
             >
               <Search className="w-3.5 h-3.5 text-[#E5A93C]" />
               <span className="hidden md:inline text-zinc-400">Search</span>
@@ -243,9 +235,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="navbar-currency-toggle"
               onClick={onCurrencyToggle}
               title="Toggle currency display"
-              className="px-2.5 py-1.5 text-xs font-bold font-mono text-zinc-300 bg-white/5 hover:bg-white/10 rounded-xl border border-white/10 transition-colors cursor-pointer"
+              aria-label={`Toggle currency display, currently ${currency}`}
+              className="shrink-0 px-1.5 sm:px-2.5 py-1.5 text-xs font-bold font-mono text-zinc-300 bg-white/5 hover:bg-white/10 rounded-xl border border-white/10 transition-colors cursor-pointer"
             >
-              {currency === 'NGN' ? '🇳🇬 ₦ NGN' : '🇺🇸 $ USD'}
+              <span className="sm:hidden">{currency === 'NGN' ? '₦' : '$'}</span>
+              <span className="hidden sm:inline">{currency === 'NGN' ? '🇳🇬 ₦ NGN' : '🇺🇸 $ USD'}</span>
             </button>
 
             {/* Create Event CTA */}
@@ -321,13 +315,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <span>Gate Scanner Console</span>
                         </button>
 
-                        <button
-                          onClick={() => handleNavClick('admin')}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
-                          <span>Admin Moderation</span>
-                        </button>
                       </div>
 
                       <div className="pt-1 border-t border-white/8">
@@ -348,7 +335,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </AnimatePresence>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="hidden sm:flex items-center gap-1.5">
                 <button
                   id="nav-login-btn"
                   onClick={onLoginClick}
@@ -371,7 +358,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               id="mobile-menu-toggle"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 text-zinc-300 hover:text-white rounded-xl hover:bg-white/5 cursor-pointer"
+              className="lg:hidden shrink-0 p-2 text-zinc-300 hover:text-white rounded-xl hover:bg-white/5 cursor-pointer"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -423,14 +410,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <QrCode className="w-4 h-4 text-blue-400" />
                 <span>Door Marshal Scanner</span>
-              </button>
-
-              <button
-                onClick={() => handleNavClick('admin')}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs text-zinc-300 hover:bg-white/5"
-              >
-                <ShieldCheck className="w-4 h-4 text-purple-400" />
-                <span>Super Admin Console</span>
               </button>
 
               <div className="pt-3 mt-2 border-t border-white/10 flex flex-col gap-2">
