@@ -26,11 +26,6 @@ export const NewsletterSection: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
         
         <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-b from-[#12121B] to-[#0B0B10] border border-white/12 shadow-2xl">
-          
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E5A93C]/15 border border-[#E5A93C]/40 text-[#FDE68A] text-xs font-mono uppercase tracking-widest mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-[#E5A93C]" />
-            VIP Drops & Early Access
-          </div>
 
           <h2 className="text-2xl sm:text-4xl font-black font-serif text-white tracking-tight">
             NEVER MISS A <span className="text-gold-metallic">SECRET DROP</span>
