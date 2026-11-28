@@ -31,7 +31,7 @@ import {
   Phone
 } from 'lucide-react';
 import { EventItem, TicketTier, PurchasedTicket, UserProfile } from '../types';
-import { formatNaira, formatUSD, formatDate, getTimeRemaining } from '../utils/formatters';
+import { formatNaira, formatUSD, formatDate, getTimeRemaining, isEventPast } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EventLocationMap } from '../components/map/EventLocationMap';
@@ -100,6 +100,7 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPassId, setCopiedPassId] = useState(false);
   const [countdown, setCountdown] = useState(getTimeRemaining(event.date));
+  const eventIsPast = isEventPast(event.date);
 
   // Sync event changes
   useEffect(() => {
@@ -135,7 +136,7 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   }, [event.date]);
 
   const relatedEvents = allEvents
-    .filter((e) => e.id !== event.id && (e.category === event.category || e.location.city === event.location.city))
+    .filter((e) => e.id !== event.id && !isEventPast(e.date) && (e.category === event.category || e.location.city === event.location.city))
     .slice(0, 3);
 
   const handleShare = () => {
@@ -326,10 +327,13 @@ SECURITY INSTRUCTIONS:
       <div className="bg-[#0E0E18] border border-white/10 rounded-2xl p-4 sm:p-5 mb-10 flex flex-wrap items-center justify-between gap-4 shadow-xl">
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#E5A93C]">
           <Clock className="w-4 h-4" />
-          <span>EVENT COUNTDOWN:</span>
+          <span>{eventIsPast ? 'Event Past' : 'EVENT COUNTDOWN:'}</span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs sm:text-sm font-mono font-bold text-white">
+        {eventIsPast ? (
+          <div className="text-sm font-bold text-rose-300">Ticket sales are closed for this event.</div>
+        ) : (
+          <div className="flex items-center gap-3 text-xs sm:text-sm font-mono font-bold text-white">
           <div className="flex items-baseline gap-1 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10">
             <span className="text-[#FDE68A] text-lg">{countdown.days}</span>
             <span className="text-[10px] text-zinc-400">DAYS</span>
@@ -349,7 +353,8 @@ SECURITY INSTRUCTIONS:
             <span className="text-[#FDE68A] text-lg">{countdown.seconds.toString().padStart(2, '0')}</span>
             <span className="text-[10px] text-zinc-400">SECS</span>
           </div>
-        </div>
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5 text-xs text-zinc-400">
           <Users className="w-4 h-4 text-emerald-400" />
@@ -470,6 +475,12 @@ SECURITY INSTRUCTIONS:
 
         {/* Right Column (5 cols): Integrated On-Page Ticket Checkout System */}
         <div className="lg:col-span-5" id="ticket-checkout-section">
+          {eventIsPast ? (
+            <div className="sticky top-28 rounded-3xl border border-rose-400/30 bg-[#0E0E18] p-6 text-center shadow-2xl">
+              <h2 className="text-lg font-bold text-rose-300">Event Past</h2>
+              <p className="mt-2 text-sm text-zinc-400">Ticket sales are closed because this event date has passed.</p>
+            </div>
+          ) : (
           <div className="sticky top-28 p-6 rounded-3xl bg-[#0E0E18] border border-white/12 shadow-2xl space-y-5">
             
             {/* STEP 1: Select Ticket Tier & Quantity */}
@@ -815,6 +826,7 @@ SECURITY INSTRUCTIONS:
             )}
 
           </div>
+          )}
         </div>
 
       </div>

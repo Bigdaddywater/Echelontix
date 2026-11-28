@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { MapPin, Star, Heart, Ticket, Users, ShieldCheck, Sparkles } from 'lucide-react';
 import { EventItem } from '../../types';
-import { formatNaira, formatUSD, formatShortDate } from '../../utils/formatters';
+import { formatNaira, formatUSD, formatShortDate, isEventPast } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
@@ -24,6 +24,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   onQuickBuy,
 }) => {
   const shortDate = formatShortDate(event.date);
+  const isPast = isEventPast(event.date);
   const formattedPrice = currency === 'NGN' ? formatNaira(event.startingPrice) : formatUSD(event.startingPrice);
   const capacityPercent = Math.min(100, Math.round((event.attendeesCount / event.maxCapacity) * 100));
 
@@ -56,6 +57,11 @@ export const EventCard: React.FC<EventCardProps> = ({
 
         {/* Category & VIP Tags (Top Right) */}
         <div className="absolute top-2 right-2 sm:top-3.5 sm:right-3.5 flex items-center gap-1">
+          {isPast && (
+            <span className="bg-rose-500/20 text-rose-200 border border-rose-400/40 text-[8px] sm:text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+              Event Past
+            </span>
+          )}
           {event.isVIPExclusive && (
             <span className="bg-amber-500/20 text-[#FDE68A] border border-amber-400/40 text-[8px] sm:text-[10px] px-1.5 py-0.5 rounded-full font-bold flex items-center gap-0.5">
               <Sparkles className="w-2.5 h-2.5 text-yellow-300" />
@@ -170,11 +176,17 @@ export const EventCard: React.FC<EventCardProps> = ({
             size="sm"
             variant="gold"
             onClick={() => onQuickBuy(event)}
+            disabled={isPast}
+            aria-label={isPast ? `${event.title} - Event Past` : `Buy tickets for ${event.title}`}
             leftIcon={<Ticket className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
             className="text-[10px] sm:text-xs font-bold px-2 sm:px-3.5 py-1 sm:py-2 shadow-md shadow-[#E5A93C]/20 shrink-0"
           >
-            <span className="hidden xs:inline">Buy</span>
-            <span className="xs:hidden">Get</span>
+            {isPast ? 'Event Past' : (
+              <>
+                <span className="hidden xs:inline">Buy</span>
+                <span className="xs:hidden">Get</span>
+              </>
+            )}
           </Button>
         </div>
 

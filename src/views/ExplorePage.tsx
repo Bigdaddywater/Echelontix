@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Search, 
@@ -11,7 +11,9 @@ import {
   SlidersHorizontal, 
   RotateCcw,
   ArrowUpDown,
-  Compass
+  Compass,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { EventItem } from '../types';
 import { EventCard } from '../components/cards/EventCard';
@@ -51,9 +53,15 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
   onQuickBuy,
   onToggleSave,
 }) => {
+  const eventsPerPage = 12;
   const [sortBy, setSortBy] = useState<'trending' | 'date' | 'price_asc' | 'price_desc' | 'rating'>('trending');
   const [maxPrice, setMaxPrice] = useState<number>(100000);
   const [onlyCampus, setOnlyCampus] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedLocation, selectedCategory, selectedDate, sortBy, maxPrice, onlyCampus]);
 
   const categories = [
     'All Categories',
@@ -126,6 +134,11 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
     return b.attendeesCount - a.attendeesCount;
   });
 
+  const totalPages = Math.ceil(sortedEvents.length / eventsPerPage);
+  const activePage = Math.min(currentPage, Math.max(totalPages, 1));
+  const pageStartIndex = (activePage - 1) * eventsPerPage;
+  const paginatedEvents = sortedEvents.slice(pageStartIndex, pageStartIndex + eventsPerPage);
+
   const handleResetFilters = () => {
     onSearchChange('');
     onLocationChange('All Locations');
@@ -148,7 +161,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
           EXPLORE <span className="text-gold-metallic">LIVE EXPERIENCES</span>
         </h1>
         <p className="text-zinc-400 text-xs sm:text-base mt-1">
-          Showing {sortedEvents.length} verified events across Nigeria and West African campuses.
+          Showing {sortedEvents.length === 0 ? 0 : pageStartIndex + 1}-{Math.min(pageStartIndex + eventsPerPage, sortedEvents.length)} of {sortedEvents.length} verified events across Nigeria and West African campuses.
         </p>
       </div>
 
@@ -237,7 +250,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
         className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-6"
       >
         <AnimatePresence mode="popLayout">
-          {sortedEvents.map((event) => (
+          {paginatedEvents.map((event) => (
             <motion.div
               layout
               key={event.id}
@@ -258,6 +271,53 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
           ))}
         </AnimatePresence>
       </motion.div>
+
+      {totalPages > 1 && (
+        <nav className="mt-8 flex flex-wrap items-center justify-center gap-2" aria-label="Event pages">
+          <button
+            type="button"
+            onClick={() => setCurrentPage(activePage - 1)}
+            disabled={activePage === 1}
+            aria-label="Previous page"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-300 transition-colors hover:border-[#E5A93C]/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Previous
+          </button>
+
+          {Array.from({ length: totalPages }, (_, index) => {
+            const page = index + 1;
+            const isCurrentPage = page === activePage;
+            return (
+              <button
+                key={page}
+                type="button"
+                onClick={() => setCurrentPage(page)}
+                aria-label={`Page ${page}`}
+                aria-current={isCurrentPage ? 'page' : undefined}
+                className={`h-9 min-w-9 rounded-lg border px-3 text-xs font-bold transition-colors ${
+                  isCurrentPage
+                    ? 'border-[#E5A93C] bg-[#E5A93C] text-black'
+                    : 'border-white/10 text-zinc-300 hover:border-[#E5A93C]/50 hover:text-white'
+                }`}
+              >
+                {page}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setCurrentPage(activePage + 1)}
+            disabled={activePage === totalPages}
+            aria-label="Next page"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-300 transition-colors hover:border-[#E5A93C]/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </nav>
+      )}
 
       {/* Empty State */}
       {sortedEvents.length === 0 && (
