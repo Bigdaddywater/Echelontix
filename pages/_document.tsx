@@ -6,7 +6,7 @@ export default function Document() {
     <Html lang="en" className="dark scroll-smooth">
       <Head>
         <meta name="description" content="Echelontix - The premier ticketing and event discovery ecosystem for Nigeria and beyond. Experience concerts, tech summits, nightlife, campus festivals, and curated VIP gatherings." />
-        <meta property="og:title" content="Echelontix | Elevate Your Experience" />
+        <meta property="og:title" content="Echelontix" />
         <meta property="og:description" content="Discover, buy, and organize world-class live experiences in Lagos, Abuja, Port Harcourt, and major campuses." />
         <meta property="og:type" content="website" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

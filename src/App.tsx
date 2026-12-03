@@ -148,6 +148,15 @@ export default function App() {
   const handleNavigate = (route: string) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
+    if (
+      (route === 'organizer' || route === 'gate-scanner') &&
+      currentUser?.role !== 'organizer'
+    ) {
+      setAuthInitialRole('organizer');
+      setCurrentRoute('login');
+      return;
+    }
+
     if (route === 'community') {
       setIsCommunityModalOpen(true);
       return;
@@ -219,6 +228,9 @@ export default function App() {
 
   const handleLogout = () => {
     setCurrentUser(null);
+    if (currentRoute === 'organizer' || currentRoute === 'gate-scanner' || currentRoute === 'create-event') {
+      setCurrentRoute('home');
+    }
     showToast('Switched to Guest Session ⚡');
   };
 
@@ -289,6 +301,7 @@ export default function App() {
         {currentRoute === 'home' && (
           <HomePage
             events={events}
+            isOrganizer={currentUser?.role === 'organizer'}
             currency={currency}
             savedEventIds={savedEventIds}
             searchQuery={searchQuery}
@@ -304,6 +317,10 @@ export default function App() {
             onToggleSave={handleToggleSave}
             onNavigate={handleNavigate}
             onOpenCreateEvent={handleStartSellingTickets}
+            onOpenOrganizerSignUp={() => {
+              setAuthInitialRole('organizer');
+              setCurrentRoute('signup');
+            }}
             onStartSellingClick={handleStartSellingTickets}
             onOpenJoinCommunity={() => setIsCommunityModalOpen(true)}
             onOpenScannerDemo={() => handleNavigate('gate-scanner')}
@@ -350,6 +367,7 @@ export default function App() {
             initialRole={authInitialRole}
             onLoginSuccess={(user) => {
               setCurrentUser(user);
+              setCurrentRoute(user.role === 'organizer' ? 'organizer' : 'my-tickets');
               showToast(`Welcome back, ${user.name}!`);
             }}
             onNavigate={handleNavigate}
@@ -424,6 +442,7 @@ export default function App() {
       {/* Component 12: Footer */}
       <Footer
         onNavigate={handleNavigate}
+        isOrganizer={currentUser?.role === 'organizer'}
         onOpenCreateEvent={handleStartSellingTickets}
         onOpenScanner={() => handleNavigate('gate-scanner')}
         onOpenCommunity={() => setIsCommunityModalOpen(true)}

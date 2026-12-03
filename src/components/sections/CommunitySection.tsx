@@ -11,7 +11,7 @@ export const CommunitySection: React.FC<CommunitySectionProps> = ({
   onJoinCommunityClick,
 }) => {
   return (
-    <section className="py-24 sm:py-32 bg-[#060608] relative overflow-hidden">
+    <section className="py-10 sm:py-12 lg:py-14 bg-[#060608] relative overflow-hidden">
       
       {/* Glow Backdrops */}
       <div className="absolute -left-40 top-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/10 blur-[140px] pointer-events-none rounded-full" />

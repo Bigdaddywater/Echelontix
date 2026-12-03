@@ -52,7 +52,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       };
 
       onLoginSuccess(user);
-      onNavigate(isOrganizer ? 'organizer' : 'my-tickets');
     }, 800);
   };
 
@@ -65,14 +64,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         name: 'Chukwuebuka Stephen',
         email: 'chukwuebuka.s@gmail.com',
         phone: '+234 802 888 1234',
-        role: 'attendee',
+        role: isOrganizerIntended ? 'organizer' : 'attendee',
         avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
         savedEventIds: ['flow-detat-2026'],
         tickets: [],
-        campus: 'UNILAG'
+        campus: 'UNILAG',
+        organizationName: isOrganizerIntended ? 'Echelon Live Productions' : undefined,
       };
       onLoginSuccess(user);
-      onNavigate('my-tickets');
     }, 700);
   };
 

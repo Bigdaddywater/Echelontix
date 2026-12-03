@@ -64,7 +64,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navLinks = [
     { id: 'home', label: 'Discover', icon: Compass },
     { id: 'explore', label: 'Explore Events', icon: Sparkles },
-    { id: 'organizer', label: 'Organizer Console', icon: LayoutDashboard },
+    {
+      id: 'organizer',
+      label: currentUser?.role === 'organizer' ? 'Organizer Console' : 'Host / Scan',
+      icon: LayoutDashboard,
+    },
     { id: 'my-tickets', label: 'My VIP Passes', icon: Ticket, badge: ticketsCount > 0 ? `${ticketsCount}` : undefined },
     { id: 'community', label: 'Campus & Hubs', icon: Users },
   ];
@@ -93,9 +97,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => handleNavClick('home')}
             className="flex shrink-0 items-center gap-3 group text-left cursor-pointer focus:outline-none"
           >
-            <div className="relative w-6 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-linear-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/40 p-1.5 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
+            <div className="relative w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-linear-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/40 p-1.5 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
               <img
-                src="/logo.jpg"
+                src="/echelontix-logo.png"
                 alt="Echelontix logo"
                 className="w-full h-full object-contain"
               />
@@ -178,20 +182,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <Ticket className="w-3.5 h-3.5 text-[#E5A93C]" />
                       <span>User Passes Dashboard</span>
                     </button>
-                    <button
-                      onClick={() => handleNavClick('organizer')}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <LayoutDashboard className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Organizer Console</span>
-                    </button>
-                    <button
-                      onClick={() => handleNavClick('gate-scanner')}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <QrCode className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Door Marshal Scanner</span>
-                    </button>
+                    {currentUser?.role === 'organizer' && (
+                      <>
+                        <button
+                          onClick={() => handleNavClick('organizer')}
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <LayoutDashboard className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Organizer Console</span>
+                        </button>
+                        <button
+                          onClick={() => handleNavClick('gate-scanner')}
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <QrCode className="w-3.5 h-3.5 text-blue-400" />
+                          <span>Door Marshal Scanner</span>
+                        </button>
+                      </>
+                    )}
                     <div className="h-px bg-white/10 my-1" />
                     <div className="text-[10px] font-mono uppercase text-zinc-500 px-2.5 py-1">
                       Onboarding Flow
@@ -243,14 +251,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {/* Create Event CTA */}
-            <button
-              id="nav-create-event-cta"
-              onClick={onCreateEventClick}
-              className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-zinc-200 hover:text-white px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer"
-            >
-              <PlusCircle className="w-3.5 h-3.5 text-[#E5A93C]" />
-              <span>Create Event</span>
-            </button>
+            {currentUser?.role === 'organizer' && (
+              <button
+                id="nav-create-event-cta"
+                onClick={onCreateEventClick}
+                className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-zinc-200 hover:text-white px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all cursor-pointer"
+              >
+                <PlusCircle className="w-3.5 h-3.5 text-[#E5A93C]" />
+                <span>Create Event</span>
+              </button>
+            )}
 
             {/* User Account / Dropdown */}
             {currentUser ? (
@@ -299,21 +309,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <span>My VIP Passes & Orders</span>
                         </button>
 
-                        <button
-                          onClick={() => handleNavClick('organizer')}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <LayoutDashboard className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Organizer Dashboard</span>
-                        </button>
+                        {currentUser.role === 'organizer' && (
+                          <>
+                            <button
+                              onClick={() => handleNavClick('organizer')}
+                              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <LayoutDashboard className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Organizer Dashboard</span>
+                            </button>
 
-                        <button
-                          onClick={() => handleNavClick('gate-scanner')}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
-                        >
-                          <QrCode className="w-3.5 h-3.5 text-blue-400" />
-                          <span>Gate Scanner Console</span>
-                        </button>
+                            <button
+                              onClick={() => handleNavClick('gate-scanner')}
+                              className="w-full flex items-center gap-2 px-3 py-2 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <QrCode className="w-3.5 h-3.5 text-blue-400" />
+                              <span>Gate Scanner Console</span>
+                            </button>
+                          </>
+                        )}
 
                       </div>
 
@@ -404,26 +418,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                 Dashboards & Tools
               </div>
 
-              <button
-                onClick={() => handleNavClick('gate-scanner')}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs text-zinc-300 hover:bg-white/5"
-              >
-                <QrCode className="w-4 h-4 text-blue-400" />
-                <span>Door Marshal Scanner</span>
-              </button>
+              {currentUser?.role === 'organizer' && (
+                <button
+                  onClick={() => handleNavClick('gate-scanner')}
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs text-zinc-300 hover:bg-white/5"
+                >
+                  <QrCode className="w-4 h-4 text-blue-400" />
+                  <span>Door Marshal Scanner</span>
+                </button>
+              )}
 
               <div className="pt-3 mt-2 border-t border-white/10 flex flex-col gap-2">
-                <Button
-                  variant="gold"
-                  size="md"
-                  onClick={() => {
-                    onCreateEventClick();
-                    setMobileMenuOpen(false);
-                  }}
-                  leftIcon={<PlusCircle className="w-4 h-4" />}
-                >
-                  Create Event
-                </Button>
+                {currentUser?.role === 'organizer' && (
+                  <Button
+                    variant="gold"
+                    size="md"
+                    onClick={() => {
+                      onCreateEventClick();
+                      setMobileMenuOpen(false);
+                    }}
+                    leftIcon={<PlusCircle className="w-4 h-4" />}
+                  >
+                    Create Event
+                  </Button>
+                )}
 
                 <div className="grid grid-cols-2 gap-2 mt-1">
                   <Button

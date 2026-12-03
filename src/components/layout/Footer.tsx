@@ -17,6 +17,7 @@ import {
 
 export interface FooterProps {
   onNavigate: (tab: string) => void;
+  isOrganizer?: boolean;
   onOpenCreateEvent?: () => void;
   onOpenAuth?: () => void;
   onOpenScanner?: () => void;
@@ -25,6 +26,7 @@ export interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({
   onNavigate,
+  isOrganizer = false,
   onOpenCreateEvent = () => onNavigate('create-event'),
   onOpenAuth = () => onNavigate('login'),
   onOpenScanner = () => onNavigate('gate-scanner'),
@@ -43,13 +45,13 @@ export const Footer: React.FC<FooterProps> = ({
               onClick={() => onNavigate('home')}
               className="flex items-center gap-3 text-left group cursor-pointer w-fit"
             >
-              <div className="relative w-6 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-linear-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/40 p-1.5 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
-              <img
-                src="/logo.jpg"
-                alt="Echelontix logo"
-                className="w-full h-full object-contain"
-              />
-            </div>
+              <div className="relative w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-linear-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/40 p-1.5 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
+               <img
+                 src="/echelontix-logo.png"
+                 alt="Echelontix logo"
+                 className="w-full h-full object-contain"
+               />
+              </div>
               <span className="font-serif text-2xl font-extrabold tracking-[0.16em] text-white">
                 ECHELON<span className="text-[#E5A93C]">TIX</span>
               </span>
@@ -75,7 +77,7 @@ export const Footer: React.FC<FooterProps> = ({
             <div className="flex items-center gap-3 pt-3">
               {[
                 { icon: Twitter, href: 'https://twitter.com', label: 'X / Twitter' },
-                { icon: Instagram, href: 'https://instagram.com', label: 'Instagram' },
+                { icon: Instagram, href: 'https://www.instagram.com/echelontix?evlk=MWtxc2JkOW5a29waq==', label: 'Instagram' },
                 { icon: Linkedin, href: 'https://linkedin.com', label: 'LinkedIn' },
                 { icon: Youtube, href: 'https://youtube.com', label: 'YouTube' },
               ].map((item, idx) => (
@@ -130,6 +132,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* Col 4: For Organizers & Crew */}
+          {isOrganizer && (
           <div className="flex flex-col gap-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono">
               Organizers & Staff
@@ -160,6 +163,7 @@ export const Footer: React.FC<FooterProps> = ({
               </li>
             </ul>
           </div>
+          )}
 
           {/* Col 5: Hub Locations & Support */}
           <div className="flex flex-col gap-3">
