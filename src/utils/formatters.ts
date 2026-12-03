@@ -47,6 +47,28 @@ export function formatShortDate(dateString: string): { day: string; month: strin
   }
 }
 
+export function isEventPast(dateString: string, now = new Date()): boolean {
+  const eventDate = dateString.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return false;
+  const [year, month, day] = eventDate.split('-').map(Number);
+  const parsedEventDate = new Date(year, month - 1, day);
+  if (
+    parsedEventDate.getFullYear() !== year ||
+    parsedEventDate.getMonth() !== month - 1 ||
+    parsedEventDate.getDate() !== day
+  ) {
+    return false;
+  }
+
+  const today = [
+    now.getFullYear(),
+    (now.getMonth() + 1).toString().padStart(2, '0'),
+    now.getDate().toString().padStart(2, '0'),
+  ].join('-');
+
+  return eventDate < today;
+}
+
 export function getTimeRemaining(targetDateStr: string) {
   const total = Date.parse(targetDateStr) - Date.now();
   if (total <= 0) {

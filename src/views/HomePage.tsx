@@ -10,6 +10,7 @@ import { OrganizerCTA } from '../components/sections/OrganizerCTA';
 import { TestimonialsSection } from '../components/sections/TestimonialsSection';
 import { StatisticsSection } from '../components/sections/StatisticsSection';
 import { NewsletterSection } from '../components/sections/NewsletterSection';
+import { isEventPast } from '../utils/formatters';
 
 export interface HomePageProps {
   events: EventItem[];
@@ -55,6 +56,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenScannerDemo,
 }) => {
   const handleHostClick = onStartSellingClick || onOpenCreateEvent;
+  const upcomingEvents = events.filter((event) => !isEventPast(event.date));
 
   return (
     <div className="w-full">
@@ -62,12 +64,14 @@ export const HomePage: React.FC<HomePageProps> = ({
       <HeroSection
         onExploreClick={() => onNavigate('explore')}
         onOrganizerClick={handleHostClick}
-        onOpenFeaturedEvent={() => onSelectEvent(events[0])}
+        onOpenFeaturedEvent={() => {
+          if (upcomingEvents[0]) onSelectEvent(upcomingEvents[0]);
+        }}
       />
 
       {/* Component 3: Smart Search */}
       <SmartSearch
-        events={events}
+        events={upcomingEvents}
         searchQuery={searchQuery}
         selectedLocation={selectedLocation}
         selectedCategory={selectedCategory}

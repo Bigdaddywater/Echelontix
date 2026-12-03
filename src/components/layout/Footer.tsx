@@ -43,20 +43,13 @@ export const Footer: React.FC<FooterProps> = ({
               onClick={() => onNavigate('home')}
               className="flex items-center gap-3 text-left group cursor-pointer w-fit"
             >
-              <div className="w-10 h-10 rounded-xl bg-linear-to-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/50 p-2 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
-                <svg viewBox="0 0 100 100" className="w-full h-full">
-                  <defs>
-                    <linearGradient id="goldFoot" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#FDE68A" />
-                      <stop offset="50%" stopColor="#E5A93C" />
-                      <stop offset="100%" stopColor="#9E7019" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M50 16L78 34L50 52L22 34Z" fill="url(#goldFoot)" opacity="0.95" />
-                  <path d="M50 38L78 56L50 74L22 56Z" fill="url(#goldFoot)" opacity="0.75" />
-                  <path d="M50 60L78 78L50 96L22 78Z" fill="url(#goldFoot)" opacity="0.55" />
-                </svg>
-              </div>
+              <div className="relative w-6 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-linear-br from-[#1A1A24] to-[#0A0A0E] border border-[#E5A93C]/40 p-1.5 flex items-center justify-center shadow-lg shadow-[#E5A93C]/10 group-hover:border-[#E5A93C] transition-all">
+              <img
+                src="/logo.jpg"
+                alt="Echelontix logo"
+                className="w-full h-full object-contain"
+              />
+            </div>
               <span className="font-serif text-2xl font-extrabold tracking-[0.16em] text-white">
                 ECHELON<span className="text-[#E5A93C]">TIX</span>
               </span>
@@ -160,12 +153,6 @@ export const Footer: React.FC<FooterProps> = ({
                 </button>
               </li>
               <li>
-                <button onClick={() => onNavigate('admin')} className="hover:text-[#E5A93C] transition-colors cursor-pointer text-left flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Platform Admin Center</span>
-                </button>
-              </li>
-              <li>
                 <button onClick={onOpenAuth} className="hover:text-[#E5A93C] transition-colors cursor-pointer text-left flex items-center gap-1 text-zinc-400">
                   <Lock className="w-3.5 h-3.5" />
                   <span>Promoter Auth Portal</span>
@@ -214,7 +201,6 @@ export const Footer: React.FC<FooterProps> = ({
             <button onClick={() => onNavigate('home')} className="hover:text-zinc-300 transition-colors">Privacy</button>
             <button onClick={() => onNavigate('home')} className="hover:text-zinc-300 transition-colors">Terms</button>
             <button onClick={() => onNavigate('gate-scanner')} className="hover:text-zinc-300 transition-colors">Door Marshal</button>
-            <button onClick={() => onNavigate('admin')} className="hover:text-zinc-300 transition-colors">Security</button>
           </div>
         </div>
 

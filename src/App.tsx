@@ -17,7 +17,6 @@ import { ForgotPasswordPage } from './views/ForgotPasswordPage';
 import { VerifyEmailPage } from './views/VerifyEmailPage';
 import { OrganizerDashboardPage } from './views/OrganizerDashboardPage';
 import { UserDashboardPage } from './views/UserDashboardPage';
-import { AdminDashboardPage } from './views/AdminDashboardPage';
 import { CreateEventPage } from './views/CreateEventPage';
 import { GateScannerPage } from './views/GateScannerPage';
 
@@ -38,7 +37,6 @@ export type AppRoute =
   | 'verify-email' 
   | 'organizer' 
   | 'my-tickets' 
-  | 'admin' 
   | 'create-event' 
   | 'gate-scanner';
 
@@ -156,6 +154,10 @@ export default function App() {
     }
 
     if (route === 'create-event') {
+      if (currentUser?.role !== 'organizer') {
+        setIsOrganizerAuthModalOpen(true);
+        return;
+      }
       setCurrentRoute('create-event');
       return;
     }
@@ -165,7 +167,7 @@ export default function App() {
       return;
     }
 
-    if (['home', 'explore', 'event-details', 'login', 'signup', 'forgot-password', 'verify-email', 'organizer', 'my-tickets', 'admin'].includes(route)) {
+    if (['home', 'explore', 'event-details', 'login', 'signup', 'forgot-password', 'verify-email', 'organizer', 'my-tickets'].includes(route)) {
       setCurrentRoute(route as AppRoute);
     }
   };
@@ -223,8 +225,29 @@ export default function App() {
   const handleEventCreated = (newEvent: EventItem) => {
     setEvents([newEvent, ...events]);
     showToast(`Event "${newEvent.title}" published live! ⚡`);
-    setCurrentRoute('explore');
+    setCurrentRoute('organizer');
   };
+
+  const handleEventUpdated = (updatedEvent: EventItem) => {
+    if (
+      currentUser?.role !== 'organizer' ||
+      updatedEvent.organizer.id !== currentUser.id ||
+      !events.some((event) => event.id === updatedEvent.id && event.organizer.id === currentUser.id)
+    ) {
+      showToast('You can only edit events created by your organizer account.');
+      return;
+    }
+
+    setEvents((currentEvents) => currentEvents.map((event) =>
+      event.id === updatedEvent.id ? updatedEvent : event
+    ));
+    if (selectedEvent?.id === updatedEvent.id) setSelectedEvent(updatedEvent);
+    showToast(`"${updatedEvent.title}" was updated.`);
+  };
+
+  const organizerEvents = currentUser?.role === 'organizer'
+    ? events.filter((event) => event.organizer.id === currentUser.id)
+    : [];
 
   const savedEventsList = events.filter((e) => savedEventIds.includes(e.id));
 
@@ -262,7 +285,7 @@ export default function App() {
 
       {/* Page Router */}
       <main className="flex-1 w-full">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full">
         {currentRoute === 'home' && (
           <HomePage
             events={events}
@@ -359,11 +382,12 @@ export default function App() {
         {currentRoute === 'organizer' && (
           <OrganizerDashboardPage
             currentUser={currentUser}
-            events={events}
+            events={organizerEvents}
             currency={currency}
             onOpenCreateEvent={() => handleNavigate('create-event')}
             onOpenScanner={() => handleNavigate('gate-scanner')}
             onSelectEvent={handleSelectEvent}
+            onUpdateEvent={handleEventUpdated}
           />
         )}
 
@@ -381,21 +405,9 @@ export default function App() {
           />
         )}
 
-        {currentRoute === 'admin' && (
-          <AdminDashboardPage
-            events={events}
-            currency={currency}
-            currentUser={currentUser}
-            onAuthenticateAdmin={(adminUser) => {
-              setCurrentUser(adminUser);
-              showToast(`Authorized as ${adminUser.name} 🛡️`);
-            }}
-            onNavigate={handleNavigate}
-          />
-        )}
-
-        {currentRoute === 'create-event' && (
+        {currentRoute === 'create-event' && currentUser?.role === 'organizer' && (
           <CreateEventPage
+            currentUser={currentUser}
             onEventCreated={handleEventCreated}
             onNavigate={handleNavigate}
           />

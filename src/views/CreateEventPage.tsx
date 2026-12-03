@@ -12,21 +12,24 @@ import {
   MapPin,
   CheckCircle2
 } from 'lucide-react';
-import { EventCategory, EventItem, TicketTier } from '../types';
+import { EventCategory, EventItem, TicketTier, UserProfile } from '../types';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 
 export interface CreateEventPageProps {
+  currentUser: UserProfile;
   onEventCreated: (newEvent: EventItem) => void;
   onNavigate: (route: string) => void;
 }
 
 export const CreateEventPage: React.FC<CreateEventPageProps> = ({
+  currentUser,
   onEventCreated,
   onNavigate,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState('');
 
   const [formData, setFormData] = useState({
     title: '',
@@ -41,8 +44,8 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
     address: '',
     isCampus: false,
     campusName: '',
-    image: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1200&auto=format&fit=crop',
-    organizerName: 'Echelon Live Productions',
+    image: '',
+    organizerName: currentUser.organizationName || currentUser.name,
     bankName: 'Guaranty Trust Bank (GTBank)',
     accountNumber: '0123456789',
     accountName: 'ECHELON ENTERTAINMENT LTD',
@@ -71,12 +74,35 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
     }
   ]);
 
-  const presetImages = [
-    { label: 'Rave & Lights', url: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1200&auto=format&fit=crop' },
-    { label: 'Stadium Concert', url: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=80&w=1200&auto=format&fit=crop' },
-    { label: 'Campus Rave', url: 'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?q=80&w=1200&auto=format&fit=crop' },
-    { label: 'VIP Rooftop', url: 'https://images.unsplash.com/photo-1533105079780-92b9be482077?q=80&w=1200&auto=format&fit=crop' },
-  ];
+  const handleImageUpload = (file?: File) => {
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      setImageUploadError('Choose a JPG, PNG, WebP, or GIF image.');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setImageUploadError('Image must be 5 MB or smaller.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const imageData = reader.result;
+      if (typeof imageData !== 'string' || !imageData.startsWith('data:image/')) {
+        setImageUploadError('The selected image could not be loaded. Please try another file.');
+        return;
+      }
+
+      setFormData((current) => ({ ...current, image: imageData }));
+      setImageUploadError('');
+    };
+    reader.onerror = () => {
+      setImageUploadError('The selected image could not be loaded. Please try another file.');
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleAddTier = () => {
     const newTier: TicketTier = {
@@ -126,7 +152,7 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
         startingPrice: minPrice,
         ticketTiers: tiers,
         organizer: {
-          id: `org-${Date.now()}`,
+          id: currentUser.id,
           name: formData.organizerName,
           avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
           verified: true,
@@ -277,46 +303,36 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-2">
-                Event Cover Image Preview
+              <label htmlFor="event-cover-image" className="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-2">
+                Upload Event Cover Image
               </label>
-              <div className="relative h-56 rounded-2xl overflow-hidden border border-white/15 mb-4">
-                <img
-                  src={formData.image}
-                  alt="Cover Preview"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              <Input
-                label="Custom Image URL"
-                placeholder="https://images.unsplash.com/..."
-                value={formData.image}
-                onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                leftIcon={<UploadCloud className="w-4 h-4" />}
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-mono uppercase text-zinc-400 block mb-2">
-                Or Select A High-Resolution Luxury Preset
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {presetImages.map((p, idx) => (
-                  <div
-                    key={idx}
-                    onClick={() => setFormData({ ...formData, image: p.url })}
-                    className={`relative h-20 rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${
-                      formData.image === p.url ? 'border-[#E5A93C] scale-105 shadow-md' : 'border-transparent opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={p.url} alt={p.label} className="w-full h-full object-cover" />
-                    <span className="absolute bottom-1 left-1 right-1 text-[9px] text-white font-mono bg-black/70 px-1 py-0.5 rounded text-center truncate">
-                      {p.label}
-                    </span>
+              <div className="relative h-56 rounded-2xl overflow-hidden border border-white/15 mb-4 bg-white/5">
+                {formData.image ? (
+                  <img
+                    src={formData.image}
+                    alt="Event cover preview"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center gap-2 text-zinc-400">
+                    <UploadCloud className="w-8 h-8 text-[#E5A93C]" />
+                    <span className="text-sm">Your cover image preview will appear here</span>
                   </div>
-                ))}
+                )}
               </div>
+
+              <input
+                id="event-cover-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                aria-invalid={Boolean(imageUploadError)}
+                aria-describedby="event-cover-image-help"
+                className="w-full bg-[#101018] text-zinc-300 rounded-xl border border-white/10 p-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#E5A93C] file:px-3 file:py-2 file:text-xs file:font-bold file:text-black hover:border-white/20"
+              />
+              <p id="event-cover-image-help" className={`mt-2 text-xs ${imageUploadError ? 'text-rose-400' : 'text-zinc-500'}`}>
+                {imageUploadError || 'Upload a JPG, PNG, WebP, or GIF up to 5 MB.'}
+              </p>
             </div>
           </div>
         )}
@@ -453,6 +469,7 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
               variant="gold"
               onClick={() => setStep((step + 1) as 1 | 2 | 3 | 4)}
               rightIcon={<ArrowRight className="w-4 h-4" />}
+              disabled={step === 2 && !formData.image}
             >
               Continue
             </Button>

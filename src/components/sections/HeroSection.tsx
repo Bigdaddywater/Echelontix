@@ -27,14 +27,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="absolute top-1/3 -left-32 w-[350px] h-[350px] bg-indigo-600/10 blur-[100px] rounded-full" />
         <div className="absolute top-1/2 -right-32 w-[350px] h-[350px] bg-amber-500/10 blur-[100px] rounded-full" />
 
-        {/* High-res Atmospheric Stage Silhouette Overlay */}
-        <div 
-          className="absolute inset-0 opacity-20 mix-blend-screen bg-cover bg-center pointer-events-none"
-          style={{
-            backgroundImage: "url('https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=1800&auto=format&fit=crop')",
-          }}
-        />
-
         {/* Dark Vignette Gradients */}
         <div className="absolute inset-0 bg-linear-to-t from-[#070709] via-transparent to-[#070709]/80" />
       </div>
@@ -75,7 +67,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           transition={{ duration: 0.7, delay: 0.2, ease: 'easeOut' }}
           className="mt-6 text-base sm:text-lg md:text-xl text-zinc-300 max-w-2xl font-light leading-relaxed"
         >
-          The premier ecosystem for authentic nightlife, underground soundclashes, stadium concerts, and campus festivals across Nigeria. Fast QR ticketing with zero fraud.
+         Your trusted partner in Innovation and event management. from concept to execution, we deliver unforggetable experiences that leave a lasting impact.
         </motion.p>
 
         {/* Action Buttons */}
