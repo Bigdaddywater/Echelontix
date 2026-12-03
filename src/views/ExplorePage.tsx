@@ -22,6 +22,9 @@ import { formatNaira, formatUSD } from '../utils/formatters';
 
 export interface ExplorePageProps {
   events: EventItem[];
+  isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   currency: 'NGN' | 'USD';
   savedEventIds: string[];
   searchQuery: string;
@@ -39,6 +42,9 @@ export interface ExplorePageProps {
 
 export const ExplorePage: React.FC<ExplorePageProps> = ({
   events,
+  isLoading = false,
+  error = null,
+  onRetry,
   currency,
   savedEventIds,
   searchQuery,
@@ -55,35 +61,41 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
 }) => {
   const eventsPerPage = 12;
   const [sortBy, setSortBy] = useState<'trending' | 'date' | 'price_asc' | 'price_desc' | 'rating'>('trending');
-  const [maxPrice, setMaxPrice] = useState<number>(100000);
+  const priceCeiling = React.useMemo(
+    () => Math.max(100000, ...events.map((ev) => ev.startingPrice || 0)),
+    [events]
+  );
+  const [maxPrice, setMaxPrice] = useState<number>(priceCeiling);
   const [onlyCampus, setOnlyCampus] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setMaxPrice((prev) => Math.max(prev, priceCeiling));
+  }, [priceCeiling]);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, selectedLocation, selectedCategory, selectedDate, sortBy, maxPrice, onlyCampus]);
 
-  const categories = [
-    'All Categories',
-    'Music',
-    'Nightlife',
-    'Campus',
-    'Tech',
-    'Comedy',
-    'VIP & Luxury',
-    'Gaming',
-    'Masterclass'
-  ];
+  const categories = React.useMemo(() => {
+    const base = [
+      'Music',
+      'Nightlife',
+      'Campus',
+      'Tech',
+      'Comedy',
+      'VIP & Luxury',
+      'Gaming',
+      'Masterclass',
+    ];
+    const fromEvents = events.map((ev) => ev.category?.trim()).filter(Boolean);
+    return ['All Categories', ...Array.from(new Set([...base, ...fromEvents]))];
+  }, [events]);
 
-  const locations = [
-    'All Locations',
-    'Lagos',
-    'Abuja',
-    'Port Harcourt',
-    'Ibadan',
-    'Akoka',
-    'Ota'
-  ];
+  const locations = React.useMemo(() => {
+    const fromEvents = events.map((ev) => ev.location.city?.trim()).filter(Boolean);
+    return ['All Locations', ...Array.from(new Set(fromEvents))];
+  }, [events]);
 
   // Filtering Logic
   const filteredEvents = events.filter((event) => {
@@ -144,7 +156,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
     onLocationChange('All Locations');
     onCategoryChange('All Categories');
     onDateChange('all');
-    setMaxPrice(100000);
+    setMaxPrice(priceCeiling);
     setOnlyCampus(false);
   };
 
@@ -245,6 +257,34 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
       </div>
 
       {/* Grid of Events: 2 columns on mobile, 3 on md, 4 on xl */}
+      {isLoading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-6">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="rounded-2xl bg-[#0E0E16] border border-white/10 overflow-hidden animate-pulse"
+            >
+              <div className="h-36 sm:h-48 bg-white/5" />
+              <div className="p-4 space-y-2.5">
+                <div className="h-3 w-1/3 bg-white/10 rounded" />
+                <div className="h-4 w-3/4 bg-white/10 rounded" />
+                <div className="h-3 w-1/2 bg-white/5 rounded" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : error && events.length === 0 ? (
+        <div className="py-16 text-center bg-[#0E0E16] rounded-3xl border border-rose-500/20 p-8 max-w-lg mx-auto">
+          <Filter className="w-12 h-12 text-rose-400 mx-auto mb-3 opacity-80" />
+          <h3 className="text-xl font-bold text-white font-serif mb-2">Unable to load live events</h3>
+          <p className="text-xs text-zinc-400 mb-6 leading-relaxed">{error}</p>
+          {onRetry && (
+            <Button variant="gold" size="md" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </div>
+      ) : (
       <motion.div 
         layout
         className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-6"
@@ -271,6 +311,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
           ))}
         </AnimatePresence>
       </motion.div>
+      )}
 
       {totalPages > 1 && (
         <nav className="mt-8 flex flex-wrap items-center justify-center gap-2" aria-label="Event pages">
@@ -320,7 +361,7 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
       )}
 
       {/* Empty State */}
-      {sortedEvents.length === 0 && (
+      {!isLoading && !(error && events.length === 0) && sortedEvents.length === 0 && (
         <div className="py-20 text-center bg-[#0E0E16] rounded-3xl border border-white/10 p-8 max-w-lg mx-auto">
           <Filter className="w-12 h-12 text-[#E5A93C] mx-auto mb-3 opacity-70" />
           <h3 className="text-xl font-bold text-white font-serif mb-2">No Matching Events Found</h3>

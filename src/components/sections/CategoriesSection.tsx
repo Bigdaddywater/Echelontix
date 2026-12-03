@@ -12,15 +12,24 @@ import {
   Sparkles,
   ArrowRight
 } from 'lucide-react';
-import { EventCategory } from '../../types';
+import { EventCategory, EventItem } from '../../types';
 
 export interface CategoriesSectionProps {
+  events?: EventItem[];
   onSelectCategory: (category: EventCategory | string) => void;
 }
 
 export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
+  events = [],
   onSelectCategory
 }) => {
+  const countByCategory = (catName: string) =>
+    events.filter((ev) => ev.category.toLowerCase() === catName.toLowerCase()).length;
+
+  const formatCountTag = (catName: string) => {
+    const count = countByCategory(catName);
+    return count > 0 ? `${count} Live` : 'Explore';
+  };
   const categoryList = [
     {
       name: 'Music',
@@ -143,7 +152,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
 
                 {/* Live count tag */}
                 <div className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 text-[8px] sm:text-[10px] font-mono font-bold uppercase tracking-wider bg-black/60 backdrop-blur-md px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-md sm:rounded-lg border border-white/10 text-zinc-300">
-                  {cat.count}
+                  {formatCountTag(cat.name)}
                 </div>
 
                 {/* Content */}

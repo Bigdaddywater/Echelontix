@@ -47,8 +47,10 @@ export const EventCalendarView: React.FC<EventCalendarViewProps> = ({
   onOpenScanner,
 }) => {
   // Current viewing month and year
-  const [currentDate, setCurrentDate] = useState(() => new Date(2026, 9, 1)); // Oct 2026 default to match mock data
-  const [selectedDateStr, setSelectedDateStr] = useState<string>('2026-11-28');
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10)
+  );
   const [filterType, setFilterType] = useState<'all' | 'booked' | 'saved'>('all');
   const [viewMode, setViewMode] = useState<'month' | 'agenda'>('month');
 
@@ -62,8 +64,9 @@ export const EventCalendarView: React.FC<EventCalendarViewProps> = ({
   };
 
   const goToToday = () => {
-    setCurrentDate(new Date(2026, 10, 1)); // Nov 2026
-    setSelectedDateStr('2026-11-28');
+    const today = new Date();
+    setCurrentDate(today);
+    setSelectedDateStr(today.toISOString().slice(0, 10));
   };
 
   const year = currentDate.getFullYear();

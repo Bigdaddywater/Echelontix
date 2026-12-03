@@ -1,6 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { SAMPLE_EVENTS, SAMPLE_USER } from './services/mockData';
-import { EventItem, PurchasedTicket, UserProfile } from './types';
+import React, { useState, useEffect, useCallback } from 'react';
+import { SAMPLE_EVENTS } from './services/mockData';
+import { EventItem, PendingSignupData, PurchasedTicket, UserProfile } from './types';
+import {
+  ApiError,
+  clearAuthToken,
+  CreatorDashboardData,
+  deleteEvent,
+  getAllEvents,
+  getAuthToken,
+  getCreatorDashboard,
+  getCreatorEvents,
+  getCurrentProfile,
+  isApiConfigured,
+  updateEventWithTables,
+} from './services/api';
 
 // Layout Components
 import { Navbar } from './components/layout/Navbar';
@@ -21,11 +34,9 @@ import { CreateEventPage } from './views/CreateEventPage';
 import { GateScannerPage } from './views/GateScannerPage';
 
 // Shared Modals
-import { AuthModal } from './components/shared/AuthModal';
-import { CreateEventModal } from './components/shared/CreateEventModal';
-import { QRScannerModal } from './components/shared/QRScannerModal';
 import { CommunityJoinModal } from './components/shared/CommunityJoinModal';
 import { OrganizerAuthModal } from './components/shared/OrganizerAuthModal';
+import { GuestOnlyRoute, ProtectedRoute } from './components/shared/ProtectedRoute';
 
 export type AppRoute = 
   | 'home' 
@@ -40,24 +51,96 @@ export type AppRoute =
   | 'create-event' 
   | 'gate-scanner';
 
+const PROTECTED_ROUTES: AppRoute[] = ['organizer', 'create-event', 'gate-scanner', 'my-tickets'];
+const ORGANIZER_ROUTES: AppRoute[] = ['organizer', 'create-event', 'gate-scanner'];
+const AUTH_ROUTES: AppRoute[] = ['login', 'signup', 'forgot-password', 'verify-email'];
+
+const PATH_TO_ROUTE: Record<string, AppRoute> = {
+  '/': 'home',
+  '/explore': 'explore',
+  '/event-details': 'event-details',
+  '/login': 'login',
+  '/signup': 'signup',
+  '/forgot-password': 'forgot-password',
+  '/verify-email': 'verify-email',
+  '/organizer': 'organizer',
+  '/my-tickets': 'my-tickets',
+  '/create-event': 'create-event',
+  '/gate-scanner': 'gate-scanner',
+};
+
+const ROUTE_TO_PATH: Record<AppRoute, string> = {
+  home: '/',
+  explore: '/explore',
+  'event-details': '/event-details',
+  login: '/login',
+  signup: '/signup',
+  'forgot-password': '/forgot-password',
+  'verify-email': '/verify-email',
+  organizer: '/organizer',
+  'my-tickets': '/my-tickets',
+  'create-event': '/create-event',
+  'gate-scanner': '/gate-scanner',
+};
+
+function getInitialRouteFromPath(): AppRoute {
+  if (typeof window === 'undefined') return 'home';
+  const normalized = window.location.pathname.replace(/\/+$/, '') || '/';
+  return PATH_TO_ROUTE[normalized] || 'home';
+}
+
 export default function App() {
   // Navigation Route State
-  const [currentRoute, setCurrentRoute] = useState<AppRoute>('home');
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(getInitialRouteFromPath);
+  const [postLoginRoute, setPostLoginRoute] = useState<AppRoute | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() =>
+    isApiConfigured() && Boolean(getAuthToken())
+  );
 
   // Core Data
-  const [events, setEvents] = useState<EventItem[]>(SAMPLE_EVENTS);
+  const [events, setEvents] = useState<EventItem[]>(() =>
+    isApiConfigured() ? [] : SAMPLE_EVENTS
+  );
+  const [isLoadingEvents, setIsLoadingEvents] = useState<boolean>(() =>
+    isApiConfigured()
+  );
+  const [eventsError, setEventsError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<'NGN' | 'USD'>('NGN');
-  const [savedEventIds, setSavedEventIds] = useState<string[]>(['flow-detat-2026', 'native-sound-detty-dec']);
+  const [savedEventIds, setSavedEventIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    const saved = localStorage.getItem('echelontix_saved_events');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [pendingSignup, setPendingSignup] = useState<PendingSignupData | null>(null);
+  const [creatorEventsList, setCreatorEventsList] = useState<EventItem[]>([]);
+  const [creatorDashboard, setCreatorDashboard] = useState<CreatorDashboardData | undefined>(undefined);
+  const [isLoadingOrganizer, setIsLoadingOrganizer] = useState(false);
   
   // Default to null (Guest explorer) so users can explore and purchase without login
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     if (typeof window === 'undefined') return null;
     const saved = localStorage.getItem('echelontix_user');
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    try {
+      return JSON.parse(saved) as UserProfile;
+    } catch {
+      localStorage.removeItem('echelontix_user');
+      return null;
+    }
   });
 
   // Active Selected Event for Details Page
-  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(SAMPLE_EVENTS[0]);
+  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(() =>
+    isApiConfigured() ? null : SAMPLE_EVENTS[0]
+  );
 
   // Tickets stored in state + browser storage for guest accessibility
   const [purchasedTickets, setPurchasedTickets] = useState<PurchasedTicket[]>(() => {
@@ -65,41 +148,105 @@ export default function App() {
       const saved = localStorage.getItem('echelontix_passes');
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
         } catch {
           // fallback
         }
       }
     }
-    return [
-      {
-        ticketId: 'ECH-849201',
-        orderId: 'ORD-991204',
-        eventId: 'flow-detat-2026',
-        eventTitle: "FLOW D'ÉTAT : The Sovereign Rave",
-        eventImage: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1200&auto=format&fit=crop',
-        eventDate: '2026-11-28',
-        eventTime: '09:00 PM WAT',
-        venue: 'The Grand Monarch Marquee',
-        city: 'Lagos',
-        tierName: 'VIP Golden Circle',
-        pricePaid: 35000,
-        quantity: 1,
-        holderName: 'Guest Passholder',
-        holderEmail: 'guest@echelontix.com',
-        holderPhone: '+234 812 345 6789',
-        qrCodeValue: 'ECHELON-PASS:flow-detat-2026:tier-vip:1764368400000',
-        purchaseDate: '2026-11-01T10:00:00Z',
-        status: 'valid',
-        seatNumber: 'VIP Lounge Deck B'
-      }
-    ];
+    return [];
   });
 
-  // Save tickets to local storage on update
+  // Hydrate events and authenticated user profile from backend on mount
+  const refreshAllEvents = useCallback(async () => {
+    if (!isApiConfigured()) {
+      setIsLoadingEvents(false);
+      return;
+    }
+    setIsLoadingEvents(true);
+    setEventsError(null);
+    try {
+      const liveEvents = await getAllEvents();
+      setEvents(liveEvents);
+      setSelectedEvent((prev) =>
+        prev && liveEvents.some((ev) => ev.id === prev.id)
+          ? prev
+          : liveEvents[0] || null
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Could not load events from the server. Please try again.';
+      setEventsError(msg);
+      console.error('Failed to load events from backend:', err);
+    } finally {
+      setIsLoadingEvents(false);
+    }
+  }, []);
+
+  const refreshCreatorData = useCallback(async (user: UserProfile | null) => {
+    if (!isApiConfigured() || user?.role !== 'organizer') return;
+    const brand = (user.brandname || user.organizationName || '').trim();
+    if (!brand) return;
+
+    setIsLoadingOrganizer(true);
+    try {
+      const [createdEvents, dashData] = await Promise.all([
+        getCreatorEvents(brand),
+        getCreatorDashboard(brand),
+      ]);
+      setCreatorEventsList(createdEvents);
+      setCreatorDashboard(dashData);
+    } catch (err) {
+      console.error('Failed to load creator dashboard data:', err);
+    } finally {
+      setIsLoadingOrganizer(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isApiConfigured()) {
+      setIsAuthChecking(false);
+      return;
+    }
+
+    void refreshAllEvents();
+
+    const token = getAuthToken();
+    if (token) {
+      getCurrentProfile()
+        .then((profile) => {
+          setCurrentUser(profile);
+        })
+        .catch(() => {
+          clearAuthToken();
+          setCurrentUser(null);
+        })
+        .finally(() => {
+          setIsAuthChecking(false);
+        });
+    } else {
+      setCurrentUser(null);
+      setIsAuthChecking(false);
+    }
+  }, [refreshAllEvents]);
+
+  useEffect(() => {
+    if (currentUser?.role === 'organizer' && currentRoute === 'organizer') {
+      void refreshCreatorData(currentUser);
+    }
+  }, [currentUser, currentRoute, refreshCreatorData]);
+
+  // Save tickets & saved events to local storage on update
   useEffect(() => {
     localStorage.setItem('echelontix_passes', JSON.stringify(purchasedTickets));
   }, [purchasedTickets]);
+
+  useEffect(() => {
+    localStorage.setItem('echelontix_saved_events', JSON.stringify(savedEventIds));
+  }, [savedEventIds]);
 
   // Save user profile to local storage on update
   useEffect(() => {
@@ -109,6 +256,25 @@ export default function App() {
       localStorage.removeItem('echelontix_user');
     }
   }, [currentUser]);
+
+  // Sync browser URL pathname with SPA route & support browser Back/Forward
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const targetPath = ROUTE_TO_PATH[currentRoute] || '/';
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (currentPath !== targetPath) {
+      window.history.pushState({ route: currentRoute }, '', targetPath);
+    }
+  }, [currentRoute]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      setCurrentRoute(getInitialRouteFromPath());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -120,27 +286,44 @@ export default function App() {
   const [selectedTierId, setSelectedTierId] = useState<string | undefined>(undefined);
 
   // Modals Visibility
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [authInitialRole, setAuthInitialRole] = useState<UserProfile['role']>('attendee');
-
   const [isOrganizerAuthModalOpen, setIsOrganizerAuthModalOpen] = useState(false);
-  const [isCreateEventModalOpen, setIsCreateEventModalOpen] = useState(false);
-  const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
   const [isCommunityModalOpen, setIsCommunityModalOpen] = useState(false);
 
   // Toast Notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
-  };
+  }, []);
+
+  const isAuthenticated = Boolean(currentUser) && (!isApiConfigured() || Boolean(getAuthToken()));
+
+  const handleGuardRedirect = useCallback(
+    (targetRoute: AppRoute, message?: string) => {
+      if (targetRoute === 'login' && PROTECTED_ROUTES.includes(currentRoute)) {
+        setPostLoginRoute(currentRoute);
+        setAuthInitialRole(
+          ORGANIZER_ROUTES.includes(currentRoute) ? 'organizer' : 'attendee'
+        );
+      }
+      if (message) {
+        showToast(message);
+      }
+      setCurrentRoute(targetRoute);
+    },
+    [currentRoute, showToast]
+  );
 
   const handleStartSellingTickets = () => {
-    if (currentUser?.role === 'organizer') {
+    if (isAuthenticated && currentUser?.role === 'organizer') {
       handleNavigate('create-event');
+    } else if (isAuthenticated && currentUser?.role !== 'organizer') {
+      showToast('Organizer account required to create and sell event tickets.');
+      setIsOrganizerAuthModalOpen(true);
     } else {
+      setPostLoginRoute('create-event');
       setIsOrganizerAuthModalOpen(true);
     }
   };
@@ -153,23 +336,67 @@ export default function App() {
       return;
     }
 
-    if (route === 'create-event') {
-      if (currentUser?.role !== 'organizer') {
-        setIsOrganizerAuthModalOpen(true);
+    const targetRoute = route as AppRoute;
+
+    if (PROTECTED_ROUTES.includes(targetRoute)) {
+      if (!isAuthenticated) {
+        setPostLoginRoute(targetRoute);
+        setAuthInitialRole(
+          ORGANIZER_ROUTES.includes(targetRoute) ? 'organizer' : 'attendee'
+        );
+        setCurrentRoute('login');
+        showToast('Please sign in to continue.');
         return;
       }
-      setCurrentRoute('create-event');
+
+      if (ORGANIZER_ROUTES.includes(targetRoute) && currentUser?.role !== 'organizer') {
+        showToast('Organizer account required to access this page.');
+        setCurrentRoute('my-tickets');
+        return;
+      }
+
+      setCurrentRoute(targetRoute);
       return;
     }
 
-    if (route === 'gate-scanner') {
-      setCurrentRoute('gate-scanner');
+    if (AUTH_ROUTES.includes(targetRoute)) {
+      if (isAuthenticated) {
+        setCurrentRoute(currentUser?.role === 'organizer' ? 'organizer' : 'my-tickets');
+        return;
+      }
+
+      if (targetRoute === 'verify-email' && !pendingSignup) {
+        showToast('Please create an account first to verify your email.');
+        setCurrentRoute('signup');
+        return;
+      }
+
+      setCurrentRoute(targetRoute);
       return;
     }
 
-    if (['home', 'explore', 'event-details', 'login', 'signup', 'forgot-password', 'verify-email', 'organizer', 'my-tickets'].includes(route)) {
-      setCurrentRoute(route as AppRoute);
+    if (['home', 'explore', 'event-details'].includes(route)) {
+      setCurrentRoute(targetRoute);
     }
+  };
+
+  const handleAuthComplete = (user: UserProfile, welcomeMessage: string) => {
+    setCurrentUser(user);
+    setPendingSignup(null);
+    showToast(welcomeMessage);
+
+    const canAccessPostLogin =
+      postLoginRoute &&
+      (!ORGANIZER_ROUTES.includes(postLoginRoute) || user.role === 'organizer');
+
+    const nextRoute: AppRoute = canAccessPostLogin
+      ? postLoginRoute
+      : user.role === 'organizer'
+      ? 'organizer'
+      : 'my-tickets';
+
+    setPostLoginRoute(null);
+    setCurrentRoute(nextRoute);
   };
 
   const handleToggleSave = (eventId: string) => {
@@ -194,59 +421,85 @@ export default function App() {
   };
 
   const handleTicketPurchased = (
-    newTicket: PurchasedTicket,
-    optionalAccount?: { name: string; email: string; phone: string }
+    ticketsInput: PurchasedTicket | PurchasedTicket[]
   ) => {
-    setPurchasedTickets([newTicket, ...purchasedTickets]);
-    
-    if (optionalAccount) {
-      const newUser: UserProfile = {
-        id: `usr_${Date.now()}`,
-        name: optionalAccount.name,
-        email: optionalAccount.email,
-        phone: optionalAccount.phone,
-        role: 'attendee',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
-        savedEventIds: savedEventIds,
-        tickets: [newTicket, ...purchasedTickets]
-      };
-      setCurrentUser(newUser);
-      showToast(`VIP Pass issued & account created for ${optionalAccount.name}! 🎟️`);
-    } else {
-      showToast(`VIP Pass issued for ${newTicket.eventTitle}! 🎟️ (No login needed)`);
-    }
+    const issued = Array.isArray(ticketsInput) ? ticketsInput : [ticketsInput];
+    if (issued.length === 0) return;
+    setPurchasedTickets((prev) => [...issued, ...prev]);
+    showToast(
+      issued.length > 1
+        ? `${issued.length} VIP Passes issued for ${issued[0].eventTitle}! 🎟️`
+        : `VIP Pass issued for ${issued[0].eventTitle}! 🎟️`
+    );
   };
 
   const handleLogout = () => {
+    clearAuthToken();
     setCurrentUser(null);
-    showToast('Switched to Guest Session ⚡');
+    setPostLoginRoute(null);
+    setCreatorEventsList([]);
+    setCreatorDashboard(undefined);
+    if (PROTECTED_ROUTES.includes(currentRoute)) {
+      setCurrentRoute('home');
+    }
+    showToast('Signed out to Guest Session ⚡');
   };
 
   const handleEventCreated = (newEvent: EventItem) => {
-    setEvents([newEvent, ...events]);
+    setEvents((prev) => [newEvent, ...prev]);
+    setCreatorEventsList((prev) => [newEvent, ...prev]);
     showToast(`Event "${newEvent.title}" published live! ⚡`);
     setCurrentRoute('organizer');
+    void refreshAllEvents();
+    void refreshCreatorData(currentUser);
   };
 
-  const handleEventUpdated = (updatedEvent: EventItem) => {
+  const handleEventUpdated = async (updatedEvent: EventItem, imageFile?: File | null) => {
     if (
       currentUser?.role !== 'organizer' ||
-      updatedEvent.organizer.id !== currentUser.id ||
-      !events.some((event) => event.id === updatedEvent.id && event.organizer.id === currentUser.id)
+      (!isApiConfigured() && updatedEvent.organizer.id !== currentUser.id)
     ) {
       showToast('You can only edit events created by your organizer account.');
       return;
     }
 
-    setEvents((currentEvents) => currentEvents.map((event) =>
-      event.id === updatedEvent.id ? updatedEvent : event
-    ));
+    if (isApiConfigured()) {
+      const brandName =
+        currentUser.brandname || currentUser.organizationName || updatedEvent.organizer.name;
+      await updateEventWithTables({
+        event: updatedEvent,
+        brandName,
+        imageFile,
+      });
+      await Promise.all([refreshAllEvents(), refreshCreatorData(currentUser)]);
+    } else {
+      setEvents((currentEvents) =>
+        currentEvents.map((event) => (event.id === updatedEvent.id ? updatedEvent : event))
+      );
+    }
+
     if (selectedEvent?.id === updatedEvent.id) setSelectedEvent(updatedEvent);
     showToast(`"${updatedEvent.title}" was updated.`);
   };
 
+  const handleEventDeleted = async (eventId: string) => {
+    if (isApiConfigured()) {
+      await deleteEvent(eventId);
+    }
+    setEvents((prev) => prev.filter((e) => e.id !== eventId));
+    setCreatorEventsList((prev) => prev.filter((e) => e.id !== eventId));
+    setCreatorDashboard((prev) =>
+      prev
+        ? { ...prev, events: prev.events.filter((e) => e.id !== eventId) }
+        : prev
+    );
+    showToast('Event deleted.');
+  };
+
   const organizerEvents = currentUser?.role === 'organizer'
-    ? events.filter((event) => event.organizer.id === currentUser.id)
+    ? isApiConfigured()
+      ? creatorEventsList
+      : events.filter((event) => event.organizer.id === currentUser.id)
     : [];
 
   const savedEventsList = events.filter((e) => savedEventIds.includes(e.id));
@@ -289,6 +542,9 @@ export default function App() {
         {currentRoute === 'home' && (
           <HomePage
             events={events}
+            isLoading={isLoadingEvents}
+            error={eventsError}
+            onRetry={refreshAllEvents}
             currency={currency}
             savedEventIds={savedEventIds}
             searchQuery={searchQuery}
@@ -313,6 +569,9 @@ export default function App() {
         {currentRoute === 'explore' && (
           <ExplorePage
             events={events}
+            isLoading={isLoadingEvents}
+            error={eventsError}
+            onRetry={refreshAllEvents}
             currency={currency}
             savedEventIds={savedEventIds}
             searchQuery={searchQuery}
@@ -346,77 +605,155 @@ export default function App() {
         )}
 
         {currentRoute === 'login' && (
-          <LoginPage
-            initialRole={authInitialRole}
-            onLoginSuccess={(user) => {
-              setCurrentUser(user);
-              showToast(`Welcome back, ${user.name}!`);
-            }}
-            onNavigate={handleNavigate}
-          />
+          <GuestOnlyRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            onRedirect={handleGuardRedirect}
+          >
+            <LoginPage
+              initialRole={authInitialRole}
+              onLoginSuccess={(user) =>
+                handleAuthComplete(user, `Welcome back, ${user.name}!`)
+              }
+              onNavigate={handleNavigate}
+            />
+          </GuestOnlyRoute>
         )}
 
         {currentRoute === 'signup' && (
-          <SignUpPage
-            initialRole={authInitialRole}
-            onSignUpSuccess={(user) => {
-              setCurrentUser(user);
-              showToast(`Welcome to Echelon, ${user.name}!`);
-            }}
-            onNavigate={handleNavigate}
-          />
+          <GuestOnlyRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            onRedirect={handleGuardRedirect}
+          >
+            <SignUpPage
+              initialRole={authInitialRole}
+              onSignupInitiated={(pending) => {
+                setPendingSignup(pending);
+                showToast(`Verification code sent to ${pending.email}!`);
+              }}
+              onNavigate={handleNavigate}
+            />
+          </GuestOnlyRoute>
         )}
 
         {currentRoute === 'forgot-password' && (
-          <ForgotPasswordPage
-            onNavigate={handleNavigate}
-          />
+          <GuestOnlyRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            onRedirect={handleGuardRedirect}
+          >
+            <ForgotPasswordPage
+              onNavigate={handleNavigate}
+            />
+          </GuestOnlyRoute>
         )}
 
         {currentRoute === 'verify-email' && (
-          <VerifyEmailPage
-            onNavigate={handleNavigate}
-          />
+          <GuestOnlyRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            requirePendingSignup
+            hasPendingSignup={Boolean(pendingSignup)}
+            onRedirect={handleGuardRedirect}
+          >
+            <VerifyEmailPage
+              pendingSignup={pendingSignup}
+              onVerificationSuccess={(user) =>
+                handleAuthComplete(user, `Welcome to Echelon, ${user.name}!`)
+              }
+              onNavigate={handleNavigate}
+            />
+          </GuestOnlyRoute>
         )}
 
         {currentRoute === 'organizer' && (
-          <OrganizerDashboardPage
-            currentUser={currentUser}
-            events={organizerEvents}
-            currency={currency}
-            onOpenCreateEvent={() => handleNavigate('create-event')}
-            onOpenScanner={() => handleNavigate('gate-scanner')}
-            onSelectEvent={handleSelectEvent}
-            onUpdateEvent={handleEventUpdated}
-          />
+          <ProtectedRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            requiredRole="organizer"
+            onRedirect={handleGuardRedirect}
+          >
+            <OrganizerDashboardPage
+              currentUser={currentUser}
+              events={organizerEvents}
+              currency={currency}
+              dashboardMetrics={creatorDashboard}
+              isLoading={isLoadingOrganizer}
+              onOpenCreateEvent={() => handleNavigate('create-event')}
+              onOpenScanner={() => handleNavigate('gate-scanner')}
+              onSelectEvent={handleSelectEvent}
+              onUpdateEvent={handleEventUpdated}
+              onDeleteEvent={handleEventDeleted}
+              onProfileUpdated={(updated) => {
+                setCurrentUser(updated);
+                showToast('Organizer profile updated successfully!');
+                void refreshCreatorData(updated);
+              }}
+            />
+          </ProtectedRoute>
         )}
 
         {currentRoute === 'my-tickets' && (
-          <UserDashboardPage
-            currentUser={currentUser}
-            purchasedTickets={purchasedTickets}
-            savedEvents={savedEventsList}
-            allEvents={events}
-            currency={currency}
-            onSelectEvent={handleSelectEvent}
-            onQuickBuy={handleQuickBuy}
-            onToggleSave={handleToggleSave}
-            onOpenScanner={() => handleNavigate('gate-scanner')}
-          />
+          <ProtectedRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            onRedirect={handleGuardRedirect}
+          >
+            <UserDashboardPage
+              currentUser={currentUser}
+              purchasedTickets={purchasedTickets}
+              savedEvents={savedEventsList}
+              allEvents={events}
+              currency={currency}
+              onSelectEvent={handleSelectEvent}
+              onQuickBuy={handleQuickBuy}
+              onToggleSave={handleToggleSave}
+              onOpenScanner={() => handleNavigate('gate-scanner')}
+              onProfileUpdated={(updated) => {
+                setCurrentUser(updated);
+                showToast('Profile updated successfully!');
+              }}
+            />
+          </ProtectedRoute>
         )}
 
-        {currentRoute === 'create-event' && currentUser?.role === 'organizer' && (
-          <CreateEventPage
-            currentUser={currentUser}
-            onEventCreated={handleEventCreated}
-            onNavigate={handleNavigate}
-          />
+        {currentRoute === 'create-event' && (
+          <ProtectedRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            requiredRole="organizer"
+            onRedirect={handleGuardRedirect}
+          >
+            {currentUser && (
+              <CreateEventPage
+                currentUser={currentUser}
+                onEventCreated={handleEventCreated}
+                onNavigate={handleNavigate}
+              />
+            )}
+          </ProtectedRoute>
         )}
 
         {currentRoute === 'gate-scanner' && (
-          <GateScannerPage
-            onBack={() => handleNavigate('organizer')}
-          />
+          <ProtectedRoute
+            isAuthenticated={isAuthenticated}
+            isAuthChecking={isAuthChecking}
+            userRole={currentUser?.role}
+            requiredRole="organizer"
+            onRedirect={handleGuardRedirect}
+          >
+            <GateScannerPage
+              onBack={() => handleNavigate('organizer')}
+            />
+          </ProtectedRoute>
         )}
         </div>
       </main>

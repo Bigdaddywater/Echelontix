@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { EventItem, TicketTier, PurchasedTicket, UserProfile } from '../types';
 import { formatNaira, formatUSD, formatDate, getTimeRemaining, isEventPast } from '../utils/formatters';
+import { ApiError, attendEvent, getEventById, isApiConfigured } from '../services/api';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EventLocationMap } from '../components/map/EventLocationMap';
@@ -44,7 +45,7 @@ export interface EventDetailsPageProps {
   currentUser?: UserProfile | null;
   isSaved: boolean;
   onToggleSave: (eventId: string) => void;
-  onTicketPurchased: (ticket: PurchasedTicket, optionalAccountCreated?: { name: string; email: string; phone: string }) => void;
+  onTicketPurchased: (tickets: PurchasedTicket | PurchasedTicket[]) => void;
   onViewMyTickets: () => void;
   onSelectRelatedEvent: (event: EventItem) => void;
   onBack: () => void;
@@ -64,31 +65,23 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   onBack,
   allEvents,
 }) => {
-  if (!event) {
-    return (
-      <div className="pt-32 pb-24 text-center">
-        <h2 className="text-xl font-bold text-white">Event not found</h2>
-        <Button size="md" variant="gold" onClick={onBack} className="mt-4">
-          Back to Explore
-        </Button>
-      </div>
-    );
-  }
-
-  const [selectedImage, setSelectedImage] = useState(event.image);
-  const [selectedTier, setSelectedTier] = useState<TicketTier>(() => {
+  const [liveEvent, setLiveEvent] = useState<EventItem | null>(event);
+  const [selectedImage, setSelectedImage] = useState(event?.image || '');
+  const [selectedTier, setSelectedTier] = useState<TicketTier | null>(() => {
+    if (!event) return null;
     if (initialTierId) {
       const found = event.ticketTiers.find((t) => t.id === initialTierId);
       if (found) return found;
     }
-    return event.ticketTiers[0];
+    return event.ticketTiers[0] || null;
   });
 
   const [quantity, setQuantity] = useState(1);
   const [checkoutStep, setCheckoutStep] = useState<'tier' | 'form' | 'success'>('tier');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [paymentProvider, setPaymentProvider] = useState<'paystack' | 'flutterwave' | 'card' | 'transfer'>('paystack');
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [issuedTicket, setIssuedTicket] = useState<PurchasedTicket | null>(null);
+  const [issuedTicketsCount, setIssuedTicketsCount] = useState(1);
 
   const [formData, setFormData] = useState({
     fullName: currentUser?.name || '',
@@ -99,20 +92,66 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedPassId, setCopiedPassId] = useState(false);
-  const [countdown, setCountdown] = useState(getTimeRemaining(event.date));
-  const eventIsPast = isEventPast(event.date);
+  const [countdown, setCountdown] = useState(() =>
+    getTimeRemaining(event?.date || new Date().toISOString())
+  );
 
-  // Sync event changes
+  // Load Paystack inline script
   useEffect(() => {
+    const existing = document.querySelector('script[src="https://js.paystack.co/v1/inline.js"]');
+    if (existing) return;
+    const script = document.createElement('script');
+    script.src = 'https://js.paystack.co/v1/inline.js';
+    script.async = true;
+    document.body.appendChild(script);
+    return () => {
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
+    };
+  }, []);
+
+  // Sync event changes & hydrate fresh tiers/tables from backend
+  useEffect(() => {
+    if (!event) {
+      setLiveEvent(null);
+      setSelectedTier(null);
+      return;
+    }
+
+    let active = true;
+    setLiveEvent(event);
     setSelectedImage(event.image);
     if (initialTierId) {
       const found = event.ticketTiers.find((t) => t.id === initialTierId);
       if (found) setSelectedTier(found);
+      else setSelectedTier(event.ticketTiers[0] || null);
     } else {
-      setSelectedTier(event.ticketTiers[0]);
+      setSelectedTier(event.ticketTiers[0] || null);
     }
     setCheckoutStep('tier');
+    setCheckoutError(null);
     setIssuedTicket(null);
+
+    if (isApiConfigured()) {
+      getEventById(event.id)
+        .then((fresh) => {
+          if (!active) return;
+          setLiveEvent(fresh);
+          setSelectedImage(fresh.image);
+          const matched = initialTierId
+            ? fresh.ticketTiers.find((t) => t.id === initialTierId)
+            : undefined;
+          setSelectedTier(matched || fresh.ticketTiers[0] || null);
+        })
+        .catch(() => {
+          // Keep passed event data if single-event lookup fails
+        });
+    }
+
+    return () => {
+      active = false;
+    };
   }, [event, initialTierId]);
 
   // Sync user info if logged in
@@ -129,11 +168,27 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
 
   // Countdown loop
   useEffect(() => {
+    const targetDate = liveEvent?.date || event?.date;
+    if (!targetDate) return;
+    setCountdown(getTimeRemaining(targetDate));
     const timer = setInterval(() => {
-      setCountdown(getTimeRemaining(event.date));
+      setCountdown(getTimeRemaining(targetDate));
     }, 1000);
     return () => clearInterval(timer);
-  }, [event.date]);
+  }, [liveEvent?.date, event?.date]);
+
+  if (!event || !liveEvent || !selectedTier) {
+    return (
+      <div className="pt-32 pb-24 text-center">
+        <h2 className="text-xl font-bold text-white">Event not found</h2>
+        <Button size="md" variant="gold" onClick={onBack} className="mt-4">
+          Back to Explore
+        </Button>
+      </div>
+    );
+  }
+
+  const eventIsPast = isEventPast(liveEvent.date);
 
   const relatedEvents = allEvents
     .filter((e) => e.id !== event.id && !isEventPast(e.date) && (e.category === event.category || e.location.city === event.location.city))
@@ -155,49 +210,67 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   const formattedTotal = currency === 'NGN' ? formatNaira(total) : formatUSD(total);
 
   const handleQuickAutofill = () => {
-    setFormData({
-      fullName: 'john Doe',
-      email: 'john@doe.com',
-      phone: '+234 000 000 0000',
-      campusMatric: 'UNILAG/2022/CS/084',
-    });
+    if (!currentUser) return;
+    setFormData((prev) => ({
+      ...prev,
+      fullName: currentUser.name || prev.fullName,
+      email: currentUser.email || prev.email,
+      phone: currentUser.phone || prev.phone,
+    }));
   };
 
-  const handleCompletePurchase = (e: React.FormEvent) => {
-    e.preventDefault();
+  const finalizeAttendEvent = async () => {
     setIsProcessing(true);
+    setCheckoutError(null);
 
-    setTimeout(() => {
-      setIsProcessing(false);
-      const buyerName = formData.fullName.trim() || 'Guest Passholder';
-      const buyerEmail = formData.email.trim() || 'guest@echelontix.com';
-      const buyerPhone = formData.phone.trim() || '+234 800 000 0000';
+    const buyerName = formData.fullName.trim() || 'Guest Passholder';
+    const buyerEmail = formData.email.trim() || 'guest@echelontix.com';
+    const buyerPhone = formData.phone.trim() || '+234 800 000 0000';
+    const ticketType =
+      selectedTier.backendType || selectedTier.name.toLowerCase().replace(/\s+/g, '_');
+    const orderId = `ORD-${Date.now()}`;
+    const purchaseDate = new Date().toISOString();
 
-      const newTicket: PurchasedTicket = {
-        ticketId: `ECH-${Math.floor(100000 + Math.random() * 900000)}`,
-        orderId: `ORD-${Date.now()}`,
-        eventId: event.id,
-        eventTitle: event.title,
-        eventImage: event.image,
-        eventDate: event.date,
-        eventTime: event.time,
-        venue: event.location.venue,
-        city: event.location.city,
-        tierName: selectedTier.name,
-        pricePaid: total,
-        quantity: quantity,
-        holderName: buyerName,
-        holderEmail: buyerEmail,
-        holderPhone: buyerPhone,
-        qrCodeValue: `https://echelontix.ng/verify?ticket=ECH-${Math.random().toString(36).substring(2, 9).toUpperCase()}&event=${event.id}`,
-        purchaseDate: new Date().toISOString(),
-        status: 'valid',
-      };
+    try {
+      const createdTickets: PurchasedTicket[] = [];
 
-      setIssuedTicket(newTicket);
+      for (let i = 0; i < quantity; i++) {
+        let issuedToken = `ECH-${Math.floor(100000 + Math.random() * 900000)}`;
+        if (isApiConfigured()) {
+          const res = await attendEvent({
+            event_id: liveEvent.id,
+            email: buyerEmail,
+            ticket_type: ticketType,
+          });
+          issuedToken = res.token;
+        }
+
+        createdTickets.push({
+          ticketId: issuedToken,
+          orderId,
+          eventId: liveEvent.id,
+          eventTitle: liveEvent.title,
+          eventImage: liveEvent.image,
+          eventDate: liveEvent.date,
+          eventTime: liveEvent.time,
+          venue: liveEvent.location.venue,
+          city: liveEvent.location.city,
+          tierName: selectedTier.name,
+          pricePaid: selectedTier.price,
+          quantity: 1,
+          holderName: buyerName,
+          holderEmail: buyerEmail,
+          holderPhone: buyerPhone,
+          qrCodeValue: issuedToken,
+          purchaseDate,
+          status: 'valid',
+        });
+      }
+
+      setIssuedTicket(createdTickets[0]);
+      setIssuedTicketsCount(createdTickets.length);
       setCheckoutStep('success');
 
-      // Trigger Confetti
       try {
         confetti({
           particleCount: 80,
@@ -205,16 +278,66 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
           origin: { y: 0.6 },
           colors: ['#E5A93C', '#FDE68A', '#FFFFFF', '#10B981'],
         });
-      } catch (err) {
+      } catch {
         // ignore if not supported
       }
 
-      onTicketPurchased(newTicket, {
-        name: buyerName,
+      onTicketPurchased(createdTickets);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Failed to generate ticket. Please contact support or try again.';
+      setCheckoutError(msg);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleCompletePurchase = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCheckoutError(null);
+
+    if (eventIsPast) {
+      setCheckoutError('Registration is closed. Tickets cannot be acquired for a past event.');
+      return;
+    }
+
+    const buyerEmail = formData.email.trim();
+    if (!buyerEmail) {
+      setCheckoutError('Please enter your email address for pass delivery.');
+      return;
+    }
+
+    if (total > 0 && isApiConfigured()) {
+      const paystackKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
+      const PaystackPop = (window as unknown as { PaystackPop?: any }).PaystackPop;
+
+      if (!paystackKey) {
+        setCheckoutError('Paystack public key (NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY) is not configured.');
+        return;
+      }
+
+      if (!PaystackPop) {
+        setCheckoutError('Payment service failed to load. Please refresh the page and try again.');
+        return;
+      }
+
+      const handler = PaystackPop.setup({
+        key: paystackKey,
         email: buyerEmail,
-        phone: buyerPhone,
+        amount: Math.round(total * 100),
+        ref: String(Date.now()),
+        onClose: () => {},
+        callback: () => {
+          void finalizeAttendEvent();
+        },
       });
-    }, 1200);
+      handler.openIframe();
+      return;
+    }
+
+    void finalizeAttendEvent();
   };
 
   const handleDownloadPass = () => {
@@ -238,7 +361,7 @@ PHONE: ${issuedTicket.holderPhone}
 
 TIER: ${issuedTicket.tierName} (Qty: ${issuedTicket.quantity})
 TOTAL PAID: ${currency === 'NGN' ? formatNaira(issuedTicket.pricePaid) : formatUSD(issuedTicket.pricePaid)}
-PAYMENT: ${paymentProvider.toUpperCase()} (0% Processing Fee)
+PAYMENT: PAYSTACK (0% Processing Fee)
 
 SECURITY INSTRUCTIONS:
 - Present dynamic QR at turnstile Gate 01/02
@@ -495,7 +618,7 @@ SECURITY INSTRUCTIONS:
                 </div>
 
                 <div className="space-y-3">
-                  {event.ticketTiers.map((tier) => {
+                  {liveEvent.ticketTiers.map((tier) => {
                     const isSelected = selectedTier.id === tier.id;
                     const priceStr = currency === 'NGN' ? formatNaira(tier.price) : formatUSD(tier.price);
                     return (
@@ -596,14 +719,16 @@ SECURITY INSTRUCTIONS:
                     <ArrowLeft className="w-3.5 h-3.5 text-[#E5A93C]" />
                     <span>Change Tier</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleQuickAutofill}
-                    className="text-[11px] font-mono text-[#E5A93C] hover:underline cursor-pointer flex items-center gap-1"
-                  >
-                    <Zap className="w-3 h-3" />
-                    <span>1-Click Autofill</span>
-                  </button>
+                  {currentUser && (
+                    <button
+                      type="button"
+                      onClick={handleQuickAutofill}
+                      className="text-[11px] font-mono text-[#E5A93C] hover:underline cursor-pointer flex items-center gap-1"
+                    >
+                      <Zap className="w-3 h-3" />
+                      <span>Fill from Profile</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Selected Tier Pill */}
@@ -684,37 +809,29 @@ SECURITY INSTRUCTIONS:
                   )}
                 </div>
 
-                {/* Payment Gateway Options */}
+                {/* Payment Gateway */}
                 <div>
                   <label className="text-[11px] font-mono uppercase text-zinc-400 block mb-1.5">
-                    Select Payment Gateway
+                    Payment Gateway
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: 'paystack', name: 'Paystack', desc: 'Cards, USSD, Apple Pay' },
-                      { id: 'flutterwave', name: 'Flutterwave', desc: 'Bank & Mobile Money' },
-                      { id: 'card', name: 'Instant Card', desc: 'Visa / MasterCard / Verve' },
-                      { id: 'transfer', name: 'Bank Transfer', desc: 'Instant Dynamic Account' },
-                    ].map((p) => (
-                      <button
-                        type="button"
-                        key={p.id}
-                        onClick={() => setPaymentProvider(p.id as 'paystack' | 'flutterwave' | 'card' | 'transfer')}
-                        className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
-                          paymentProvider === p.id
-                            ? 'bg-[#E5A93C]/15 border-[#E5A93C] text-white shadow-sm'
-                            : 'bg-black/30 border-white/10 text-zinc-400 hover:border-white/20'
-                        }`}
-                      >
-                        <span className="text-xs font-bold block text-white">{p.name}</span>
-                        <span className="text-[9px] text-zinc-400 truncate block">{p.desc}</span>
-                      </button>
-                    ))}
+                  <div className="p-3 rounded-xl border bg-[#E5A93C]/15 border-[#E5A93C] text-white shadow-sm flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold block text-white">Paystack Checkout</span>
+                      <span className="text-[10px] text-zinc-300 block">
+                        Cards (Visa/Mastercard/Verve), Bank Transfer, USSD & Apple Pay
+                      </span>
+                    </div>
+                    <Badge variant="gold" size="sm">Active</Badge>
                   </div>
                 </div>
 
                 {/* Final Submit CTA */}
                 <div className="pt-3 border-t border-white/8 space-y-2">
+                  {checkoutError && (
+                    <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+                      {checkoutError}
+                    </div>
+                  )}
                   <Button
                     type="submit"
                     id="page-complete-payment-btn"
@@ -743,9 +860,14 @@ SECURITY INSTRUCTIONS:
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-bold text-white font-serif">Pass Confirmed & Issued!</h3>
+                  <h3 className="text-lg font-bold text-white font-serif">
+                    {issuedTicketsCount > 1
+                      ? `${issuedTicketsCount} Passes Confirmed & Issued!`
+                      : 'Pass Confirmed & Issued!'}
+                  </h3>
                   <p className="text-xs text-zinc-300 mt-1">
-                    Your digital pass has been issued and sent to <span className="text-[#FDE68A] font-bold">{issuedTicket.holderEmail}</span>.
+                    Your digital pass{issuedTicketsCount > 1 ? 'es have' : ' has'} been issued and sent to{' '}
+                    <span className="text-[#FDE68A] font-bold">{issuedTicket.holderEmail}</span>.
                   </p>
                 </div>
 

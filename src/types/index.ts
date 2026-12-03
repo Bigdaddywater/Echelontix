@@ -21,6 +21,8 @@ export interface TicketTier {
   perks: string[];
   isSoldOut?: boolean;
   isPopular?: boolean;
+  backendType?: string;
+  tableId?: number;
 }
 
 export interface EventOrganizer {
@@ -45,6 +47,7 @@ export interface EventItem {
   galleryImages: string[];
   date: string; // ISO date or formatted
   time: string;
+  timeOut?: string;
   doorsOpen?: string;
   location: {
     venue: string;
@@ -70,6 +73,19 @@ export interface EventItem {
   tags: string[];
   dressCode?: string;
   ageRestriction?: string;
+  revenue?: number;
+  payout?: {
+    bank: string;
+    accountName: string;
+    accountNumber: string;
+  };
+  backendPrices?: {
+    price: string;
+    vip_price: string;
+    vvip_price: string;
+    vvvip_price: string;
+    table_price?: string;
+  };
 }
 
 export interface PurchasedTicket {
@@ -101,12 +117,26 @@ export interface UserProfile {
   name: string;
   email: string;
   phone?: string;
+  address?: string;
+  brandname?: string;
   role: UserRole;
   avatar: string;
   savedEventIds: string[];
   tickets: PurchasedTicket[];
   campus?: string;
   organizationName?: string;
+  interests?: string[];
+}
+
+export interface PendingSignupData {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  password: string;
+  role: UserRole;
+  organizationName?: string;
+  campus?: string;
 }
 
 export interface ReviewItem {

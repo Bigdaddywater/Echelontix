@@ -14,6 +14,9 @@ import { isEventPast } from '../utils/formatters';
 
 export interface HomePageProps {
   events: EventItem[];
+  isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   currency: 'NGN' | 'USD';
   savedEventIds: string[];
   searchQuery: string;
@@ -36,6 +39,9 @@ export interface HomePageProps {
 
 export const HomePage: React.FC<HomePageProps> = ({
   events,
+  isLoading = false,
+  error = null,
+  onRetry,
   currency,
   savedEventIds,
   searchQuery,
@@ -62,6 +68,8 @@ export const HomePage: React.FC<HomePageProps> = ({
     <div className="w-full">
       {/* Component 2: Hero Section */}
       <HeroSection
+        liveEventCount={upcomingEvents.length}
+        featuredEventTitle={upcomingEvents[0]?.title}
         onExploreClick={() => onNavigate('explore')}
         onOrganizerClick={handleHostClick}
         onOpenFeaturedEvent={() => {
@@ -87,6 +95,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Component 5: Featured Events (Netflix-inspired) */}
       <FeaturedEvents
         events={events}
+        isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
         currency={currency}
         savedEventIds={savedEventIds}
         onToggleSave={onToggleSave}
@@ -100,6 +111,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Component 6: Categories Bento Grid */}
       <CategoriesSection
+        events={upcomingEvents}
         onSelectCategory={(cat) => {
           onCategoryChange(cat);
           onNavigate('explore');
@@ -118,7 +130,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       {/* Component 10: Statistics */}
-      <StatisticsSection />
+      <StatisticsSection events={events} />
 
       {/* Component 9: Testimonials */}
       <TestimonialsSection />

@@ -13,14 +13,39 @@ import {
   Sparkles, 
   Share2,
   ExternalLink,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles as SparklesIcon,
+  UserCog,
+  Check,
+  Copy
 } from 'lucide-react';
 import { EventItem, PurchasedTicket, UserProfile } from '../types';
 import { formatNaira, formatUSD, formatDate } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { Input } from '../components/ui/Input';
+import { Modal } from '../components/ui/Modal';
 import { EventCard } from '../components/cards/EventCard';
 import { EventCalendarView } from '../components/calendar/EventCalendarView';
+import {
+  ApiError,
+  addUserInterests,
+  getInterestedEvents,
+  isApiConfigured,
+  updateUserProfile,
+} from '../services/api';
+
+const AVAILABLE_INTERESTS = [
+  'Sports',
+  'Music',
+  'Technology',
+  'Art',
+  'Rave',
+  'Gaming',
+  'Fashion',
+  'Food',
+  'Meet & Greet',
+];
 
 export interface UserDashboardPageProps {
   currentUser: UserProfile | null;
@@ -32,6 +57,7 @@ export interface UserDashboardPageProps {
   onQuickBuy: (event: EventItem) => void;
   onToggleSave: (id: string) => void;
   onOpenScanner: () => void;
+  onProfileUpdated?: (updatedUser: UserProfile) => void;
 }
 
 export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
@@ -44,11 +70,158 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
   onQuickBuy,
   onToggleSave,
   onOpenScanner,
+  onProfileUpdated,
 }) => {
   const [activeTab, setActiveTab] = useState<'tickets' | 'calendar' | 'saved' | 'history'>('tickets');
   const [selectedTicket, setSelectedTicket] = useState<PurchasedTicket | null>(
     purchasedTickets[0] || null
   );
+  const [userInterests, setUserInterests] = useState<string[]>(currentUser?.interests || []);
+  const [recommendedEvents, setRecommendedEvents] = useState<EventItem[]>([]);
+  const [isInterestsOpen, setIsInterestsOpen] = useState(false);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [isSavingInterests, setIsSavingInterests] = useState(false);
+  const [interestError, setInterestError] = useState('');
+
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: currentUser?.name || '',
+    email: currentUser?.email || '',
+    phone: currentUser?.phone || '',
+    address: currentUser?.address || '',
+  });
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [copiedToken, setCopiedToken] = useState(false);
+
+  const handleDownloadTicketPass = (ticket: PurchasedTicket) => {
+    const passText = [
+      '========================================',
+      'ECHELON TIX - OFFICIAL DIGITAL ACCESS PASS',
+      '========================================',
+      `PASS ID: ${ticket.ticketId}`,
+      `ORDER ID: ${ticket.orderId}`,
+      `STATUS: ${ticket.status.toUpperCase()}`,
+      '',
+      `EVENT: ${ticket.eventTitle}`,
+      `DATE: ${formatDate(ticket.eventDate)}`,
+      `TIME: ${ticket.eventTime}`,
+      `VENUE: ${ticket.venue}, ${ticket.city}`,
+      '',
+      `HOLDER: ${ticket.holderName}`,
+      `EMAIL: ${ticket.holderEmail}`,
+      `PHONE: ${ticket.holderPhone}`,
+      `TIER: ${ticket.tierName} (Qty: ${ticket.quantity})`,
+      `TOTAL PAID: ${currency === 'NGN' ? formatNaira(ticket.pricePaid) : formatUSD(ticket.pricePaid)}`,
+      '========================================',
+    ].join('\n');
+
+    const blob = new Blob([passText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Echelontix-Pass-${ticket.ticketId}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCopyToken = (token: string) => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(token).then(() => {
+        setCopiedToken(true);
+        setTimeout(() => setCopiedToken(false), 2000);
+      }).catch(() => {});
+    }
+  };
+
+  React.useEffect(() => {
+    if (purchasedTickets.length > 0 && (!selectedTicket || !purchasedTickets.some((t) => t.ticketId === selectedTicket.ticketId))) {
+      setSelectedTicket(purchasedTickets[0]);
+    }
+  }, [purchasedTickets, selectedTicket]);
+
+  React.useEffect(() => {
+    if (!currentUser) return;
+    setProfileForm({
+      name: currentUser.name || '',
+      email: currentUser.email || '',
+      phone: currentUser.phone || '',
+      address: currentUser.address || '',
+    });
+
+    if (isApiConfigured()) {
+      getInterestedEvents()
+        .then(({ interests, events }) => {
+          setUserInterests(interests);
+          setSelectedInterests(interests);
+          setRecommendedEvents(events);
+        })
+        .catch(() => {
+          // Ignore optional recommendations failure
+        });
+    }
+  }, [currentUser]);
+
+  const handleSaveInterests = async () => {
+    if (selectedInterests.length === 0) return;
+    setIsSavingInterests(true);
+    setInterestError('');
+    try {
+      if (isApiConfigured()) {
+        await addUserInterests(selectedInterests);
+        const refreshed = await getInterestedEvents().catch(() => ({
+          interests: selectedInterests,
+          events: recommendedEvents,
+        }));
+        setUserInterests(refreshed.interests.length > 0 ? refreshed.interests : selectedInterests);
+        setRecommendedEvents(refreshed.events);
+      } else {
+        setUserInterests(selectedInterests);
+      }
+      setIsInterestsOpen(false);
+    } catch (err) {
+      setInterestError(
+        err instanceof ApiError ? err.message : 'Could not save your interests.'
+      );
+    } finally {
+      setIsSavingInterests(false);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    setIsSavingProfile(true);
+    setProfileError('');
+    try {
+      if (isApiConfigured()) {
+        await updateUserProfile({
+          name: profileForm.name.trim(),
+          email: profileForm.email.trim(),
+          phone: profileForm.phone.trim(),
+          address: profileForm.address.trim(),
+          brandName: currentUser.brandname || currentUser.organizationName,
+          isOrganizer: currentUser.role === 'organizer',
+        });
+      }
+      onProfileUpdated?.({
+        ...currentUser,
+        name: profileForm.name.trim(),
+        email: profileForm.email.trim(),
+        phone: profileForm.phone.trim(),
+        address: profileForm.address.trim(),
+      });
+      setIsEditProfileOpen(false);
+    } catch (err) {
+      setProfileError(
+        err instanceof ApiError ? err.message : 'Could not update profile.'
+      );
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   return (
     <div className="pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -92,6 +265,26 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
                 </span>
               </div>
             ) : null}
+            {currentUser && (
+              <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsInterestsOpen(true)}
+                  className="text-[11px] px-2.5 py-1 rounded-lg bg-[#E5A93C]/15 border border-[#E5A93C]/30 text-[#FDE68A] hover:bg-[#E5A93C]/25 transition-colors flex items-center gap-1 cursor-pointer"
+                >
+                  <Heart className="w-3 h-3" />
+                  <span>{userInterests.length > 0 ? `Interests (${userInterests.length})` : 'Set Interests'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditProfileOpen(true)}
+                  className="text-[11px] px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-zinc-300 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1 cursor-pointer"
+                >
+                  <UserCog className="w-3 h-3" />
+                  <span>Edit Profile</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -250,52 +443,37 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
 
                     {/* QR Code Presentation */}
                     <div className="pt-2 flex flex-col items-center justify-center text-center">
-                      <div className="bg-white p-3.5 rounded-2xl shadow-xl inline-block">
-                        <svg viewBox="0 0 100 100" className="w-32 h-32">
-                          <rect width="100" height="100" fill="white" />
-                          <rect x="10" y="10" width="25" height="25" fill="black" />
-                          <rect x="15" y="15" width="15" height="15" fill="white" />
-                          <rect x="18" y="18" width="9" height="9" fill="black" />
-
-                          <rect x="65" y="10" width="25" height="25" fill="black" />
-                          <rect x="70" y="15" width="15" height="15" fill="white" />
-                          <rect x="73" y="18" width="9" height="9" fill="black" />
-
-                          <rect x="10" y="65" width="25" height="25" fill="black" />
-                          <rect x="15" y="70" width="15" height="15" fill="white" />
-                          <rect x="18" y="73" width="9" height="9" fill="black" />
-
-                          <rect x="45" y="45" width="10" height="10" fill="#E5A93C" />
-                          <rect x="42" y="15" width="6" height="6" fill="black" />
-                          <rect x="55" y="25" width="6" height="6" fill="black" />
-                          <rect x="70" y="65" width="6" height="6" fill="black" />
-                          <rect x="52" y="75" width="6" height="6" fill="black" />
-                        </svg>
+                      <div className="bg-white p-3 rounded-2xl shadow-xl inline-block">
+                        <img
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(selectedTicket.qrCodeValue || selectedTicket.ticketId)}`}
+                          alt={`QR code for ${selectedTicket.ticketId}`}
+                          className="w-32 h-32 rounded-lg"
+                        />
                       </div>
                       <span className="text-[10px] text-zinc-400 font-mono mt-2 uppercase tracking-widest">
                         Hold this screen at the gate scanner
                       </span>
                     </div>
 
-                    {/* Download & Save Buttons */}
+                    {/* Download & Copy Token Buttons */}
                     <div className="flex gap-2 pt-2">
                       <Button
                         size="sm"
                         variant="glass"
-                        onClick={() => alert(`Downloaded PDF for ticket ${selectedTicket.ticketId}`)}
+                        onClick={() => handleDownloadTicketPass(selectedTicket)}
                         leftIcon={<Download className="w-3.5 h-3.5" />}
                         className="flex-1 text-xs"
                       >
-                        Save PDF
+                        Download Pass
                       </Button>
                       <Button
                         size="sm"
                         variant="gold"
-                        onClick={() => alert('Pass synchronized with Apple Wallet / Google Pay.')}
-                        leftIcon={<Ticket className="w-3.5 h-3.5" />}
+                        onClick={() => handleCopyToken(selectedTicket.ticketId)}
+                        leftIcon={copiedToken ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         className="flex-1 text-xs font-bold"
                       >
-                        Apple Wallet
+                        {copiedToken ? 'Token Copied' : 'Copy Token'}
                       </Button>
                     </div>
 
@@ -356,38 +534,172 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
           <h3 className="text-base font-bold text-white font-serif mb-2">Order Receipts & Invoices</h3>
           
           <div className="space-y-3">
-            {[
-              { id: 'ORD-892104', date: '2026-11-20', title: "FLOW D'ÉTAT Lagos 2026", amount: 35000, method: 'Paystack Card ••••4920' },
-              { id: 'ORD-441092', date: '2026-10-15', title: 'NativeSound System Detty Dec', amount: 20000, method: 'Apple Pay' },
-            ].map((rc, idx) => (
-              <div key={idx} className="p-4 rounded-xl bg-white/5 border border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-[#FDE68A]">{rc.id}</span>
-                    <span className="text-[10px] text-zinc-400 font-mono">{rc.date}</span>
+            {purchasedTickets.length === 0 ? (
+              <p className="text-xs text-zinc-400">No purchase receipts yet.</p>
+            ) : (
+              purchasedTickets.map((rc) => (
+                <div key={rc.ticketId} className="p-4 rounded-xl bg-white/5 border border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-bold text-[#FDE68A]">{rc.orderId}</span>
+                      <span className="text-[10px] text-zinc-400 font-mono">{formatDate(rc.purchaseDate)}</span>
+                    </div>
+                    <h4 className="text-sm font-bold text-white mt-0.5">{rc.eventTitle}</h4>
+                    <p className="text-xs text-zinc-400">{rc.tierName} (×{rc.quantity}) • Pass {rc.ticketId}</p>
                   </div>
-                  <h4 className="text-sm font-bold text-white mt-0.5">{rc.title}</h4>
-                  <p className="text-xs text-zinc-400">{rc.method}</p>
-                </div>
 
-                <div className="text-right flex items-center gap-3">
-                  <span className="text-base font-mono font-bold text-white">
-                    {currency === 'NGN' ? formatNaira(rc.amount) : formatUSD(rc.amount)}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="glass"
-                    onClick={() => alert(`Receipt #${rc.id} sent to your email`)}
-                    className="text-xs"
-                  >
-                    View Invoice
-                  </Button>
+                  <div className="text-right flex items-center gap-3">
+                    <span className="text-base font-mono font-bold text-white">
+                      {currency === 'NGN' ? formatNaira(rc.pricePaid) : formatUSD(rc.pricePaid)}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Recommended Events based on Backend Interests */}
+      {currentUser && recommendedEvents.length > 0 && (
+        <div className="mt-10 pt-8 border-t border-white/10">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-[#E5A93C] block">
+                Tailored For Your Interests
+              </span>
+              <h3 className="text-xl font-bold font-serif text-white">Recommended For You</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsInterestsOpen(true)}
+              className="text-xs font-mono text-[#E5A93C] hover:underline cursor-pointer"
+            >
+              Update Interests
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {recommendedEvents.map((ev) => (
+              <EventCard
+                key={ev.id}
+                event={ev}
+                currency={currency}
+                isSaved={savedEvents.some((s) => s.id === ev.id)}
+                onToggleSave={onToggleSave}
+                onSelectEvent={onSelectEvent}
+                onQuickBuy={onQuickBuy}
+              />
             ))}
           </div>
         </div>
       )}
+
+      {/* Update Interests Modal */}
+      <Modal
+        isOpen={isInterestsOpen}
+        onClose={() => setIsInterestsOpen(false)}
+        title="Select Your Interests"
+        subtitle="Personalize your event recommendations across Echelontix."
+        maxWidth="xl"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {AVAILABLE_INTERESTS.map((interest) => {
+              const active = selectedInterests.includes(interest);
+              return (
+                <button
+                  type="button"
+                  key={interest}
+                  onClick={() =>
+                    setSelectedInterests((prev) =>
+                      prev.includes(interest)
+                        ? prev.filter((item) => item !== interest)
+                        : [...prev, interest]
+                    )
+                  }
+                  className={`p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#E5A93C]/20 border-[#E5A93C] text-white'
+                      : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <span>{interest}</span>
+                  {active && <Check className="w-3.5 h-3.5 text-[#E5A93C]" />}
+                </button>
+              );
+            })}
+          </div>
+          {interestError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+              {interestError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <Button type="button" variant="ghost" onClick={() => setIsInterestsOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="gold"
+              isLoading={isSavingInterests}
+              disabled={selectedInterests.length === 0}
+              onClick={handleSaveInterests}
+            >
+              Save Interests
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
+        title="Update Profile"
+        subtitle="Keep your attendee contact information up to date."
+        maxWidth="lg"
+      >
+        <form onSubmit={handleSaveProfile} className="space-y-4">
+          <Input
+            label="Full Name"
+            value={profileForm.name}
+            onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))}
+            required
+          />
+          <Input
+            label="Email Address"
+            type="email"
+            value={profileForm.email}
+            onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))}
+            required
+          />
+          <Input
+            label="Phone Number"
+            value={profileForm.phone}
+            onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
+            required
+          />
+          <Input
+            label="Address"
+            value={profileForm.address}
+            onChange={(e) => setProfileForm((p) => ({ ...p, address: e.target.value }))}
+            required
+          />
+          {profileError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+              {profileError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <Button type="button" variant="ghost" onClick={() => setIsEditProfileOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="gold" isLoading={isSavingProfile}>
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
     </div>
   );

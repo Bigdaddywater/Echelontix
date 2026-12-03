@@ -1,62 +1,90 @@
 import React, { useState } from 'react';
-import { Mail, Lock, User, Phone, Sparkles, ArrowRight, ShieldCheck, Building2, GraduationCap } from 'lucide-react';
-import { UserProfile, UserRole } from '../types';
+import {
+  Mail,
+  Lock,
+  User,
+  Phone,
+  Sparkles,
+  ArrowRight,
+  Building2,
+  MapPin,
+} from 'lucide-react';
+import { PendingSignupData, UserRole } from '../types';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { ApiError, signupUser } from '../services/api';
 
 export interface SignUpPageProps {
   initialRole?: UserRole;
-  onSignUpSuccess: (user: UserProfile) => void;
+  onSignupInitiated: (pending: PendingSignupData) => void;
   onNavigate: (route: string) => void;
 }
 
 export const SignUpPage: React.FC<SignUpPageProps> = ({
   initialRole = 'attendee',
-  onSignUpSuccess,
+  onSignupInitiated,
   onNavigate,
 }) => {
   const [role, setRole] = useState<UserRole>(initialRole);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [organizationName, setOrganizationName] = useState('');
   const [campus, setCampus] = useState('University of Lagos (UNILAG)');
   const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
+
+    if (password !== confirmPassword) {
+      setErrorMsg('Passwords do not match.');
+      return;
+    }
+
+    if (role === 'organizer' && !organizationName.trim()) {
+      setErrorMsg('Please enter your Brand / Organization Name.');
+      return;
+    }
+
     setIsLoading(true);
 
-    setTimeout(() => {
-      setIsLoading(false);
+    const pending: PendingSignupData = {
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      password,
+      role,
+      campus: role === 'campus_ambassador' || role === 'attendee' ? campus : undefined,
+      organizationName: role === 'organizer' ? organizationName.trim() : undefined,
+    };
 
-      const newUser: UserProfile = {
-        id: `user-${Date.now()}`,
-        name: name || 'New VIP Member',
-        email: email || 'user@johndoe.com',
-        phone: phone || '+234 800 000 0000',
-        role: role,
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
-        savedEventIds: [],
-        tickets: [],
-        campus: role === 'campus_ambassador' || role === 'attendee' ? campus : undefined,
-        organizationName: role === 'organizer' ? (organizationName || 'My Event Brand') : undefined,
-      };
-
-      onSignUpSuccess(newUser);
+    try {
+      await signupUser(pending);
+      onSignupInitiated(pending);
       onNavigate('verify-email');
-    }, 900);
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : 'An error occurred during sign-up. Please try again.';
+      setErrorMsg(message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="pt-32 pb-24 min-h-[85vh] flex items-center justify-center px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      
       {/* Ambient Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-100 bg-[#E5A93C]/10 blur-[160px] pointer-events-none rounded-full" />
 
       <div className="relative z-10 w-full max-w-lg">
-        
         {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E5A93C]/15 border border-[#E5A93C]/40 text-[#FDE68A] text-xs font-mono uppercase tracking-widest mb-3">
@@ -73,7 +101,6 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
 
         {/* Card Form */}
         <div className="bg-[#0E0E18]/90 backdrop-blur-xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-          
           {/* Role Selection */}
           <div>
             <label className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-400 block mb-2">
@@ -102,6 +129,12 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
             </div>
           </div>
 
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+              {errorMsg}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               label="Full Name"
@@ -124,7 +157,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
               />
 
               <Input
-                label="Phone Number (SMS & WhatsApp Pass)"
+                label="Phone Number"
                 placeholder="+234 800 000 0000"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -132,6 +165,15 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
                 required
               />
             </div>
+
+            <Input
+              label="Address"
+              placeholder="e.g. 14 Admiralty Way, Lekki, Lagos"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              leftIcon={<MapPin className="w-4 h-4" />}
+              required
+            />
 
             {role === 'organizer' && (
               <Input
@@ -165,15 +207,26 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
               </div>
             )}
 
-            <Input
-              label="Create Password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              leftIcon={<Lock className="w-4 h-4" />}
-              required
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Create Password"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                leftIcon={<Lock className="w-4 h-4" />}
+                required
+              />
+              <Input
+                label="Confirm Password"
+                type="password"
+                placeholder="••••••••"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                leftIcon={<Lock className="w-4 h-4" />}
+                required
+              />
+            </div>
 
             <Button
               id="signup-page-submit-btn"
@@ -198,11 +251,8 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
               Log In
             </button>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 };

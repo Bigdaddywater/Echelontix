@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
-import { 
-  Sparkles, 
-  Plus, 
-  Trash2, 
-  UploadCloud, 
-  Building2, 
-  ArrowRight, 
+import {
+  Sparkles,
+  Plus,
+  Trash2,
+  UploadCloud,
+  Building2,
+  ArrowRight,
   ArrowLeft,
-  Calendar,
-  Clock,
   MapPin,
-  CheckCircle2
+  CheckCircle2,
 } from 'lucide-react';
 import { EventCategory, EventItem, TicketTier, UserProfile } from '../types';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { BANK_LIST } from '../utils/banks';
+import { ApiError, createEventWithTiers, isApiConfigured } from '../services/api';
 
 export interface CreateEventPageProps {
   currentUser: UserProfile;
@@ -29,7 +29,10 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
 }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isFree, setIsFree] = useState(false);
   const [imageUploadError, setImageUploadError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -37,7 +40,8 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
     description: '',
     category: 'Nightlife' as EventCategory,
     date: '2026-12-19',
-    time: '08:00 PM WAT',
+    time: '20:00',
+    timeOut: '23:59',
     venue: '',
     city: 'Lagos',
     state: 'Lagos State',
@@ -45,33 +49,33 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
     isCampus: false,
     campusName: '',
     image: '',
-    organizerName: currentUser.organizationName || currentUser.name,
-    bankName: 'Guaranty Trust Bank (GTBank)',
-    accountNumber: '0123456789',
-    accountName: 'ECHELON ENTERTAINMENT LTD',
+    organizerName: currentUser.brandname || currentUser.organizationName || currentUser.name,
+    bankName: 'GUARANTY TRUST BANK',
+    accountNumber: '',
+    accountName: '',
   });
 
   const [tiers, setTiers] = useState<TicketTier[]>([
     {
       id: 'tier-reg',
-      name: 'Regular Admission',
+      name: 'Regular',
       price: 10000,
       description: 'Standard access to dance deck and open cocktail bars.',
       available: 300,
       total: 300,
       perks: ['Fast-track digital QR entry', 'General access'],
-      isPopular: true
+      isPopular: true,
     },
     {
       id: 'tier-vip',
-      name: 'VIP Golden Circle',
+      name: 'VIP',
       price: 25000,
       description: 'Elevated mezzanine lounge with private bar.',
       available: 50,
       total: 50,
       perks: ['VIP mezzanine', '2 Drink vouchers', 'Valet parking'],
-      isPopular: false
-    }
+      isPopular: false,
+    },
   ]);
 
   const handleImageUpload = (file?: File) => {
@@ -86,6 +90,8 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
       setImageUploadError('Image must be 5 MB or smaller.');
       return;
     }
+
+    setImageFile(file);
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -104,6 +110,37 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const handleFreeToggle = (checked: boolean) => {
+    setIsFree(checked);
+    if (checked) {
+      setTiers([
+        {
+          id: 'tier-free',
+          name: 'Free Entry',
+          price: 0,
+          description: 'Complimentary event admission pass.',
+          available: 100,
+          total: 100,
+          perks: ['Digital QR entry'],
+          isPopular: true,
+        },
+      ]);
+    } else {
+      setTiers([
+        {
+          id: 'tier-reg',
+          name: 'Regular',
+          price: 10000,
+          description: 'Standard access to the venue.',
+          available: 300,
+          total: 300,
+          perks: ['Fast-track digital QR entry'],
+          isPopular: true,
+        },
+      ]);
+    }
+  };
+
   const handleAddTier = () => {
     const newTier: TicketTier = {
       id: `tier-${Date.now()}`,
@@ -112,7 +149,7 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
       description: 'Reserved couch with private host & champagne.',
       available: 10,
       total: 10,
-      perks: ['Table service', '1 Premium Champagne', 'Express VIP line']
+      perks: ['Table service', '1 Premium Champagne', 'Express VIP line'],
     };
     setTiers([...tiers, newTier]);
   };
@@ -121,44 +158,90 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
     setTiers(tiers.filter((_, i) => i !== idx));
   };
 
-  const handleFinalSubmit = () => {
+  const handleFinalSubmit = async () => {
+    setSubmitError('');
+
+    if (!formData.title.trim()) {
+      setSubmitError('Please enter an event title in Step 1.');
+      return;
+    }
+
+    if (!isFree && (!formData.bankName || !formData.accountNumber.trim() || !formData.accountName.trim())) {
+      setSubmitError('Please complete all payout bank details for paid events.');
+      return;
+    }
+
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      const minPrice = tiers.length > 0 ? Math.min(...tiers.map(t => t.price)) : 5000;
+    const resolvedAddress =
+      formData.address.trim() ||
+      [formData.venue.trim(), formData.city.trim()].filter(Boolean).join(', ') ||
+      'Victoria Island, Lagos';
+
+    try {
+      let createdId = `event-${Date.now()}`;
+
+      if (isApiConfigured()) {
+        const result = await createEventWithTiers({
+          brandName:
+            currentUser.brandname || currentUser.organizationName || formData.organizerName,
+          eventName: formData.title.trim(),
+          date: formData.date,
+          timeIn: formData.time,
+          timeOut: formData.timeOut,
+          eventAddress: resolvedAddress,
+          summary: formData.description.trim() || formData.tagline.trim() || formData.title.trim(),
+          category: formData.category,
+          accountName: formData.accountName.trim(),
+          accountNumber: formData.accountNumber.trim(),
+          bank: formData.bankName,
+          isFree,
+          imageFile,
+          tiers,
+        });
+
+        if (result.eventId) {
+          createdId = result.eventId;
+        }
+      }
+
+      const minPrice = tiers.length > 0 ? Math.min(...tiers.map((t) => t.price)) : 0;
 
       const createdEvent: EventItem = {
-        id: `event-${Date.now()}`,
-        slug: (formData.title || 'event').toLowerCase().replace(/[^\w\s]/gi, '').replace(/\s+/g, '-'),
-        title: formData.title || "The Midnight Frequency: Lagos",
+        id: createdId,
+        slug: `${(formData.title || 'event').toLowerCase().replace(/[^\w\s]/gi, '').replace(/\s+/g, '-')}-${createdId}`,
+        title: formData.title || 'The Midnight Frequency: Lagos',
         tagline: formData.tagline || 'Experience the pinnacle of live rhythm and luxury.',
-        description: formData.description || 'An exclusive gathering of sound, culture, and high vibrations in Nigeria.',
+        description:
+          formData.description ||
+          'An exclusive gathering of sound, culture, and high vibrations in Nigeria.',
         category: formData.category,
         image: formData.image,
-        galleryImages: [],
+        galleryImages: formData.image ? [formData.image] : [],
         date: formData.date,
         time: formData.time,
-        doorsOpen: '07:30 PM',
+        timeOut: formData.timeOut,
+        doorsOpen: formData.time,
         location: {
-          venue: formData.venue || 'The Grand Marquee, Victoria Island',
+          venue: formData.venue || resolvedAddress,
           city: formData.city,
           state: formData.state,
           country: 'Nigeria',
-          address: formData.address || 'Victoria Island, Lagos',
+          address: resolvedAddress,
           isCampus: formData.isCampus,
           campusName: formData.isCampus ? formData.campusName : undefined,
         },
         startingPrice: minPrice,
         ticketTiers: tiers,
         organizer: {
-          id: currentUser.id,
+          id: currentUser.brandname || currentUser.id,
           name: formData.organizerName,
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
+          avatar:
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
           verified: true,
           rating: 5.0,
           followersCount: 200,
-          eventsHosted: 1
+          eventsHosted: 1,
         },
         rating: 5.0,
         reviewsCount: 0,
@@ -167,16 +250,30 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
         isFeatured: true,
         isTrending: true,
         tags: ['New', formData.category, formData.city],
+        payout: isFree
+          ? undefined
+          : {
+              bank: formData.bankName,
+              accountName: formData.accountName,
+              accountNumber: formData.accountNumber,
+            },
       };
 
       onEventCreated(createdEvent);
       onNavigate('organizer');
-    }, 1000);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : (err as Error).message || 'Could not publish event. Please check your details.';
+      setSubmitError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-      
       {/* Header */}
       <div className="mb-8 text-center sm:text-left">
         <div className="flex items-center justify-center sm:justify-start gap-2 text-xs font-mono uppercase text-[#E5A93C] tracking-widest mb-1.5">
@@ -187,7 +284,7 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
           CREATE YOUR EVENT <span className="text-gold-metallic">IN 5 MINUTES</span>
         </h1>
         <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-          Set up ticket tiers, zero setup fees, and instant bank settlements via Paystack/Flutterwave
+          Set up ticket tiers, zero setup fees, and instant bank settlements via Paystack
         </p>
       </div>
 
@@ -217,7 +314,6 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
 
       {/* Step Content Container */}
       <div className="bg-[#0E0E18] rounded-3xl border border-white/10 p-6 sm:p-10 shadow-2xl space-y-6">
-        
         {step === 1 && (
           <div className="space-y-4">
             <Input
@@ -234,6 +330,18 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
               value={formData.tagline}
               onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
             />
+
+            <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Event Description
+              <textarea
+                rows={3}
+                maxLength={300}
+                placeholder="What's this event about?"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                className="w-full resize-none rounded-xl border border-white/10 bg-[#161622] px-4 py-3 text-sm font-normal normal-case tracking-normal text-zinc-100 placeholder:text-zinc-500 focus:border-[#E5A93C] focus:outline-none"
+              />
+            </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -256,7 +364,7 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
 
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-1.5">
-                  Host Organization
+                  Host Organization (Brand Name)
                 </label>
                 <Input
                   placeholder="e.g. Echelon Nightlife Collective"
@@ -266,7 +374,7 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Input
                 label="Event Date"
                 type="date"
@@ -274,10 +382,16 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
               />
               <Input
-                label="Doors Open / Time"
-                placeholder="08:00 PM WAT"
+                label="Start Time"
+                type="time"
                 value={formData.time}
                 onChange={(e) => setFormData({ ...formData, time: e.target.value })}
+              />
+              <Input
+                label="End Time"
+                type="time"
+                value={formData.timeOut}
+                onChange={(e) => setFormData({ ...formData, timeOut: e.target.value })}
               />
             </div>
 
@@ -297,6 +411,14 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
                 leftIcon={<MapPin className="w-4 h-4" />}
               />
             </div>
+
+            <Input
+              label="Full Venue Street Address"
+              placeholder="e.g. Plot 15 Water Corporation Drive, Victoria Island, Lagos"
+              value={formData.address}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              leftIcon={<MapPin className="w-4 h-4" />}
+            />
           </div>
         )}
 
@@ -339,20 +461,35 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
 
         {step === 3 && (
           <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-[#141422] border border-white/10 flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-white block">Free Event</span>
+                <span className="text-[11px] text-zinc-400">Enable if attendees do not pay for tickets</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={isFree}
+                onChange={(e) => handleFreeToggle(e.target.checked)}
+                className="w-5 h-5 accent-[#E5A93C] cursor-pointer"
+              />
+            </div>
+
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-bold text-white">Ticket Categories & Pricing</h4>
                 <p className="text-xs text-zinc-400">Set multiple admission tiers for your guests</p>
               </div>
 
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleAddTier}
-                leftIcon={<Plus className="w-3.5 h-3.5" />}
-              >
-                Add Tier
-              </Button>
+              {!isFree && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAddTier}
+                  leftIcon={<Plus className="w-3.5 h-3.5" />}
+                >
+                  Add Tier
+                </Button>
+              )}
             </div>
 
             <div className="space-y-3">
@@ -380,6 +517,7 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
                     <Input
                       label="Price (₦ NGN)"
                       type="number"
+                      disabled={isFree}
                       value={tier.price}
                       onChange={(e) => {
                         const updated = [...tiers];
@@ -407,44 +545,65 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
 
         {step === 4 && (
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
-              <span className="font-bold block text-emerald-200">⚡ Direct Bank Settlement Guarantee</span>
-              Ticket revenue is deposited into your registered Nigerian bank account immediately as sales occur.
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-1.5">
-                  Select Settlement Bank
-                </label>
-                <select
-                  value={formData.bankName}
-                  onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
-                  className="w-full bg-[#161622] text-white rounded-xl border border-white/10 p-3 text-xs focus:border-[#E5A93C] focus:outline-none"
-                >
-                  <option value="Guaranty Trust Bank (GTBank)">Guaranty Trust Bank (GTBank)</option>
-                  <option value="Access Bank">Access Bank</option>
-                  <option value="Zenith Bank">Zenith Bank</option>
-                  <option value="Kuda Microfinance Bank">Kuda Microfinance Bank</option>
-                  <option value="Moniepoint MFB">Moniepoint MFB</option>
-                  <option value="OPay">OPay Digital Services</option>
-                </select>
+            {isFree ? (
+              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-2">
+                <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
+                <h3 className="text-base font-bold text-white">Free Event Ready to Launch</h3>
+                <p className="text-xs text-zinc-300">
+                  No bank payout details are required for complimentary events.
+                </p>
               </div>
+            ) : (
+              <>
+                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
+                  <span className="font-bold block text-emerald-200">⚡ Direct Bank Settlement via Paystack</span>
+                  Ticket revenue is verified and settled into your registered Nigerian bank account.
+                </div>
 
-              <Input
-                label="NUBAN Account Number (10 Digits)"
-                placeholder="0123456789"
-                maxLength={10}
-                value={formData.accountNumber}
-                onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
-              />
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-1.5">
+                      Select Settlement Bank
+                    </label>
+                    <select
+                      value={formData.bankName}
+                      onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                      className="w-full bg-[#161622] text-white rounded-xl border border-white/10 p-3 text-xs focus:border-[#E5A93C] focus:outline-none"
+                    >
+                      <option value="">Select Bank</option>
+                      {BANK_LIST.map((bank) => (
+                        <option key={bank} value={bank}>
+                          {bank}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              <Input
-                label="Account Beneficiary Name"
-                value={formData.accountName}
-                onChange={(e) => setFormData({ ...formData, accountName: e.target.value })}
-              />
-            </div>
+                  <Input
+                    label="NUBAN Account Number (10 Digits)"
+                    placeholder="0123456789"
+                    maxLength={10}
+                    value={formData.accountNumber}
+                    onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
+                    required
+                  />
+
+                  <Input
+                    label="Account Beneficiary Name"
+                    placeholder="e.g. ECHELON ENTERTAINMENT LTD"
+                    value={formData.accountName}
+                    onChange={(e) => setFormData({ ...formData, accountName: e.target.value })}
+                    required
+                  />
+                </div>
+              </>
+            )}
+
+            {submitError && (
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+                {submitError}
+              </div>
+            )}
           </div>
         )}
 
@@ -482,13 +641,11 @@ export const CreateEventPage: React.FC<CreateEventPageProps> = ({
               leftIcon={<Sparkles className="w-4 h-4" />}
               className="font-bold px-8 shadow-xl shadow-[#E5A93C]/30"
             >
-              Publish Event Live
+              {isSubmitting ? 'Publishing...' : 'Publish Event Live'}
             </Button>
           )}
         </div>
-
       </div>
-
     </div>
   );
 };

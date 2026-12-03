@@ -1,64 +1,61 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Users, Calendar, GraduationCap, ThumbsUp, Sparkles } from 'lucide-react';
-import { PLATFORM_STATS } from '../../services/mockData';
+import { Users, Calendar, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
+import { EventItem } from '../../types';
 
-export const StatisticsSection: React.FC = () => {
-  const [counts, setCounts] = useState({
-    students: 12000,
-    events: 550,
-    campuses: 45,
-    satisfaction: 92,
-  });
+export interface StatisticsSectionProps {
+  events?: EventItem[];
+}
 
-  // Animated increment counter simulation on mount
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setCounts({
-        students: PLATFORM_STATS.attendeesCount,
-        events: PLATFORM_STATS.eventsHosted,
-        campuses: PLATFORM_STATS.campusesCount,
-        satisfaction: 98,
-      });
-    }, 200);
-    return () => clearTimeout(timer);
-  }, []);
+export const StatisticsSection: React.FC<StatisticsSectionProps> = ({ events = [] }) => {
+  const metrics = useMemo(() => {
+    const curatedEvents = events.length;
+    const totalCapacity = events.reduce((sum, ev) => sum + (ev.maxCapacity || 0), 0);
+    const activeCities = new Set(
+      events.map((ev) => ev.location.city?.trim()).filter(Boolean)
+    ).size;
+    const verifiedOrganizers = new Set(
+      events.map((ev) => ev.organizer.name?.trim()).filter(Boolean)
+    ).size;
+
+    return {
+      curatedEvents,
+      totalCapacity,
+      activeCities,
+      verifiedOrganizers,
+    };
+  }, [events]);
 
   const stats = [
     {
-      label: 'Students & Attendees',
-      value: `${counts.students.toLocaleString()}+`,
-      sub: 'Active ticket holders across Nigeria',
-      icon: Users,
-      color: 'text-amber-400',
-    },
-    {
       label: 'Curated Events',
-      value: `${counts.events.toLocaleString()}+`,
-      sub: 'Concerts, raves, and tech summits',
+      value: metrics.curatedEvents.toLocaleString(),
+      sub: 'Live experiences listed on Echelontix',
       icon: Calendar,
-      color: 'text-[#FDE68A]',
     },
     {
-      label: 'Campus Chapters',
-      value: `${counts.campuses}+`,
-      sub: 'UNILAG, Covenant, UI, OAU, UNIBEN',
-      icon: GraduationCap,
-      color: 'text-indigo-400',
+      label: 'Ticket Capacity',
+      value: metrics.totalCapacity.toLocaleString(),
+      sub: 'Total verified passes across listings',
+      icon: Users,
     },
     {
-      label: 'Satisfaction Rate',
-      value: `${counts.satisfaction}%`,
-      sub: '5-star verified check-in rating',
-      icon: ThumbsUp,
-      color: 'text-emerald-400',
+      label: 'Active Cities',
+      value: metrics.activeCities.toLocaleString(),
+      sub: 'Cities hosting live events right now',
+      icon: MapPin,
+    },
+    {
+      label: 'Verified Organizers',
+      value: metrics.verifiedOrganizers.toLocaleString(),
+      sub: 'Creators & brands publishing events',
+      icon: ShieldCheck,
     },
   ];
 
   return (
     <section className="py-20 bg-[#09090F] border-y border-white/8 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
         {/* Section Headline */}
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-[#E5A93C]/30 text-[#FDE68A] text-xs font-mono uppercase tracking-widest mb-2">
@@ -102,7 +99,6 @@ export const StatisticsSection: React.FC = () => {
             );
           })}
         </div>
-
       </div>
     </section>
   );

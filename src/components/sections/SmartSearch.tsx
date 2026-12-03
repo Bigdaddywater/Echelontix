@@ -18,6 +18,8 @@ export interface SmartSearchProps {
   onExecuteSearch: () => void;
 }
 
+const RECENT_SEARCHES_KEY = 'echelontix_recent_searches';
+
 export const SmartSearch: React.FC<SmartSearchProps> = ({
   events,
   searchQuery,
@@ -32,43 +34,61 @@ export const SmartSearch: React.FC<SmartSearchProps> = ({
   onExecuteSearch,
 }) => {
   const [isFocused, setIsFocused] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>([
-    'FLOW D\'ÉTAT',
-    'Lagos Nightlife',
-    'UNILAG Soundclash',
-    'Detty December'
-  ]);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    const saved = localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const trendingTags = [
-    '🔥 Detty December',
-    '🌴 Elegushi Beach Rave',
-    '🎤 UNILAG Freshers',
-    '💡 Silicon Lagoon Tech',
-    '🍸 Victoria Island VIP',
-    '🏛️ Abuja Comedy Gala'
-  ];
+  useEffect(() => {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(recentSearches));
+  }, [recentSearches]);
 
-  const locations = [
-    'All Locations',
-    'Lagos (VI / Lekki / Ikeja)',
-    'Abuja (Maitama / Wuse)',
-    'Port Harcourt (GRA)',
-    'Ibadan (Bodija / Ring Rd)',
-    'UNILAG Akoka Campus',
-    'Covenant University Ota',
-    'Online / Virtual'
-  ];
+  const recordRecentSearch = (term: string) => {
+    const cleaned = term.trim();
+    if (!cleaned) return;
+    setRecentSearches((prev) => [
+      cleaned,
+      ...prev.filter((item) => item.toLowerCase() !== cleaned.toLowerCase()),
+    ].slice(0, 6));
+  };
 
-  const categories = [
-    'All Categories',
-    'Music & Concerts',
-    'Nightlife & Raves',
-    'Campus Life',
-    'Tech & Summits',
-    'Comedy & Theatre',
-    'VIP & Luxury'
-  ];
+  const trendingTags = React.useMemo(() => {
+    if (events.length === 0) {
+      return ['Music', 'Nightlife', 'Tech', 'Comedy'];
+    }
+    const dynamic = Array.from(
+      new Set([
+        ...events.slice(0, 4).map((ev) => ev.title),
+        ...events.map((ev) => ev.category),
+        ...events.map((ev) => ev.location.city),
+      ].filter(Boolean))
+    );
+    return dynamic.slice(0, 6);
+  }, [events]);
+
+  const locations = React.useMemo(() => {
+    const dynamicCities = Array.from(
+      new Set(events.map((ev) => ev.location.city?.trim()).filter(Boolean))
+    );
+    return ['All Locations', ...dynamicCities];
+  }, [events]);
+
+  const categories = React.useMemo(() => {
+    const dynamicCats = Array.from(
+      new Set(events.map((ev) => ev.category?.trim()).filter(Boolean))
+    );
+    return ['All Categories', ...dynamicCats];
+  }, [events]);
 
   const dateOptions = [
     { value: 'all', label: 'Any Date' },
@@ -90,6 +110,7 @@ export const SmartSearch: React.FC<SmartSearchProps> = ({
 
   const handleTagClick = (tag: string) => {
     const cleanTag = tag.replace(/^[^\w\s]+/, '').trim();
+    recordRecentSearch(cleanTag);
     onSearchChange(cleanTag);
     setIsFocused(false);
     onExecuteSearch();
@@ -128,6 +149,7 @@ export const SmartSearch: React.FC<SmartSearchProps> = ({
               onFocus={() => setIsFocused(true)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
+                  recordRecentSearch(searchQuery);
                   setIsFocused(false);
                   onExecuteSearch();
                 }
@@ -185,6 +207,7 @@ export const SmartSearch: React.FC<SmartSearchProps> = ({
               size="md"
               variant="gold"
               onClick={() => {
+                recordRecentSearch(searchQuery);
                 setIsFocused(false);
                 onExecuteSearch();
               }}

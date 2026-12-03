@@ -8,6 +8,9 @@ import { isEventPast } from '../../utils/formatters';
 
 export interface FeaturedEventsProps {
   events: EventItem[];
+  isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   currency: 'NGN' | 'USD';
   savedEventIds: string[];
   onToggleSave: (eventId: string) => void;
@@ -18,6 +21,9 @@ export interface FeaturedEventsProps {
 
 export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
   events,
+  isLoading = false,
+  error = null,
+  onRetry,
   currency,
   savedEventIds,
   onToggleSave,
@@ -110,6 +116,34 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
         </div>
 
         {/* Event Cards Grid: 2 columns on Mobile (2 rows = 4 cards), 3 columns on Desktop (3 rows = 9 cards) */}
+        {isLoading ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-6">
+            {Array.from({ length: isMobile ? 4 : 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="rounded-2xl bg-[#0E0E16] border border-white/10 overflow-hidden animate-pulse"
+              >
+                <div className="h-36 sm:h-48 bg-white/5" />
+                <div className="p-4 space-y-2.5">
+                  <div className="h-3 w-1/3 bg-white/10 rounded" />
+                  <div className="h-4 w-3/4 bg-white/10 rounded" />
+                  <div className="h-3 w-1/2 bg-white/5 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : error && events.length === 0 ? (
+          <div className="py-12 sm:py-16 text-center bg-[#0E0E16] rounded-2xl sm:rounded-3xl border border-rose-500/20 p-6 sm:p-8">
+            <Compass className="w-10 h-10 sm:w-12 sm:h-12 text-rose-400 mx-auto mb-3 opacity-80" />
+            <h3 className="text-base sm:text-lg font-bold text-white mb-1">Unable to load live events</h3>
+            <p className="text-xs text-zinc-400 max-w-sm mx-auto mb-4">{error}</p>
+            {onRetry && (
+              <Button size="sm" variant="gold" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
+          </div>
+        ) : (
         <motion.div 
           layout
           className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-6"
@@ -136,8 +170,9 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
             ))}
           </AnimatePresence>
         </motion.div>
+        )}
 
-        {filteredEvents.length === 0 && (
+        {!isLoading && !(error && events.length === 0) && filteredEvents.length === 0 && (
           <div className="py-12 sm:py-16 text-center bg-[#0E0E16] rounded-2xl sm:rounded-3xl border border-white/10 p-6 sm:p-8">
             <Compass className="w-10 h-10 sm:w-12 sm:h-12 text-[#E5A93C] mx-auto mb-3 opacity-60" />
             <h3 className="text-base sm:text-lg font-bold text-white mb-1">No upcoming events in this category</h3>

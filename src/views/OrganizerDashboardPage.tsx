@@ -21,39 +21,112 @@ import {
   Radio,
   CreditCard,
   ChevronRight,
-  Pencil
+  Pencil,
+  Trash2,
+  UserCog
 } from 'lucide-react';
 import { EventItem, UserProfile } from '../types';
 import { formatNaira, formatUSD, formatDate } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { Input } from '../components/ui/Input';
+import { Modal } from '../components/ui/Modal';
 import { EventCalendarView } from '../components/calendar/EventCalendarView';
 import { LiveTrafficAnalytics } from '../components/dashboard/LiveTrafficAnalytics';
 import { EditEventModal } from '../components/shared/EditEventModal';
+import { ApiError, isApiConfigured, updateUserProfile } from '../services/api';
 
 export interface OrganizerDashboardPageProps {
   currentUser: UserProfile | null;
   events: EventItem[];
   currency: 'NGN' | 'USD';
+  dashboardMetrics?: {
+    totalRevenue: number;
+    totalTickets: number;
+    events: EventItem[];
+  };
+  isLoading?: boolean;
   onOpenCreateEvent: () => void;
   onOpenScanner: () => void;
   onSelectEvent: (event: EventItem) => void;
-  onUpdateEvent: (event: EventItem) => void;
+  onUpdateEvent: (event: EventItem, imageFile?: File | null) => Promise<void> | void;
+  onDeleteEvent?: (eventId: string) => Promise<void> | void;
+  onProfileUpdated?: (updatedUser: UserProfile) => void;
 }
 
 export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
   currentUser,
   events,
   currency,
+  dashboardMetrics,
+  isLoading = false,
   onOpenCreateEvent,
   onOpenScanner,
   onSelectEvent,
   onUpdateEvent,
+  onDeleteEvent,
+  onProfileUpdated,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'traffic' | 'calendar' | 'attendees'>('overview');
   const [selectedEventId, setSelectedEventId] = useState<string>(events[0]?.id || '');
   const activeEvent = events.find((e) => e.id === selectedEventId) || events[0];
   const [eventToEdit, setEventToEdit] = useState<EventItem | null>(null);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileForm, setProfileForm] = useState({
+    name: currentUser?.name || '',
+    email: currentUser?.email || '',
+    phone: currentUser?.phone || '',
+    address: currentUser?.address || '',
+    brandName: currentUser?.brandname || currentUser?.organizationName || '',
+  });
+
+  useEffect(() => {
+    if (!currentUser) return;
+    setProfileForm({
+      name: currentUser.name || '',
+      email: currentUser.email || '',
+      phone: currentUser.phone || '',
+      address: currentUser.address || '',
+      brandName: currentUser.brandname || currentUser.organizationName || '',
+    });
+  }, [currentUser]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    setIsSavingProfile(true);
+    setProfileError('');
+    try {
+      if (isApiConfigured()) {
+        await updateUserProfile({
+          name: profileForm.name.trim(),
+          email: profileForm.email.trim(),
+          phone: profileForm.phone.trim(),
+          address: profileForm.address.trim(),
+          brandName: profileForm.brandName.trim(),
+          isOrganizer: true,
+        });
+      }
+      onProfileUpdated?.({
+        ...currentUser,
+        name: profileForm.name.trim(),
+        email: profileForm.email.trim(),
+        phone: profileForm.phone.trim(),
+        address: profileForm.address.trim(),
+        brandname: profileForm.brandName.trim(),
+        organizationName: profileForm.brandName.trim(),
+      });
+      setIsEditProfileOpen(false);
+    } catch (err) {
+      setProfileError(
+        err instanceof ApiError ? err.message : 'Could not update creator profile.'
+      );
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   useEffect(() => {
     if (!events.some((event) => event.id === selectedEventId)) {
@@ -61,35 +134,42 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
     }
   }, [events, selectedEventId]);
 
-  // Calculated Real-time Metrics
-  const grossSalesNGN = 24850000;
-  const totalPageViews = 48250;
-  const activeConcurrentLive = 148;
-  const totalTicketsSold = 1850;
-  const totalCapacity = 2000;
-  const checkinRate = 91.2;
-  const avgOrderValueNGN = 13432;
-
-  // Real-time incoming ticket sales stream
-  const liveSalesFeed = [
-    { id: 'ORD-9921', name: 'Chukwuebuka S.', tier: 'VIP Golden Circle', qty: 2, amount: 70000, time: '38s ago', channel: 'Instagram Link' },
-    { id: 'ORD-9920', name: 'Damilola A.', tier: 'Early Bird Regular', qty: 1, amount: 15000, time: '2m ago', channel: 'WhatsApp Group' },
-    { id: 'ORD-9919', name: 'Tunde B.', tier: 'VIP Table for 6', qty: 1, amount: 350000, time: '5m ago', channel: 'Direct Search' },
-    { id: 'ORD-9918', name: 'Zainab A.', tier: 'Regular Lawn Pass', qty: 3, amount: 24000, time: '9m ago', channel: 'Twitter / X' },
-    { id: 'ORD-9917', name: 'Femi B.', tier: 'Student All-Access', qty: 2, amount: 9000, time: '14m ago', channel: 'UNILAG Broadcast' },
-  ];
+  // Calculated Real-time Metrics from backend dashboard or hosted events
+  const displayEvents =
+    dashboardMetrics?.events && dashboardMetrics.events.length > 0
+      ? dashboardMetrics.events
+      : events;
+  const grossSalesNGN =
+    dashboardMetrics?.totalRevenue ??
+    displayEvents.reduce((sum, ev) => sum + (ev.revenue ?? ev.startingPrice * (ev.attendeesCount || 0)), 0);
+  const totalPageViews = 0;
+  const activeConcurrentLive = displayEvents.length;
+  const totalTicketsSold =
+    dashboardMetrics?.totalTickets ??
+    displayEvents.reduce((sum, ev) => sum + (ev.attendeesCount || 0), 0);
+  const totalCapacity = Math.max(
+    1,
+    displayEvents.reduce((sum, ev) => sum + (ev.maxCapacity || 100), 0)
+  );
+  const checkinRate = totalTicketsSold > 0 ? Math.min(100, Math.round((totalTicketsSold / totalCapacity) * 100)) : 0;
+  const avgOrderValueNGN = totalTicketsSold > 0 ? Math.round(grossSalesNGN / totalTicketsSold) : 0;
 
   const handleExportAttendees = () => {
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + "PassID,HolderName,Tier,Price,Status,CheckInTime\n"
-      + "ECH-849201,Chukwuebuka Stephen,VIP Golden Circle,₦35000,Valid,2026-11-28 20:45\n"
-      + "ECH-194022,Damilola Adeleke,Early Bird Regular,₦15000,Checked-In,2026-11-28 21:02\n"
-      + "ECH-774019,Tunde Bakare,VIP Table for 6,₦350000,Checked-In,2026-11-28 21:15";
-    
+    const header = 'EventID,EventTitle,Date,Venue,TicketsIssued,MaxCapacity,GrossRevenueNGN\n';
+    const rows = displayEvents
+      .map((ev) => {
+        const sales = ev.revenue ?? ev.startingPrice * (ev.attendeesCount || 0);
+        const safeTitle = `"${(ev.title || '').replace(/"/g, '""')}"`;
+        const safeVenue = `"${(ev.location.venue || '').replace(/"/g, '""')}"`;
+        return `${ev.id},${safeTitle},${ev.date},${safeVenue},${ev.attendeesCount || 0},${ev.maxCapacity || 0},${sales}`;
+      })
+      .join('\n');
+
+    const csvContent = 'data:text/csv;charset=utf-8,' + header + rows;
     const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `attendees-${activeEvent?.slug || 'echelon'}.csv`);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `organizer-report-${activeEvent?.slug || 'echelontix'}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -114,7 +194,18 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
         </div>
 
         {/* Quick Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {currentUser && (
+            <Button
+              size="md"
+              variant="glass"
+              onClick={() => setIsEditProfileOpen(true)}
+              leftIcon={<UserCog className="w-4 h-4 text-zinc-300" />}
+            >
+              Edit Profile
+            </Button>
+          )}
+
           <Button
             size="md"
             variant="glass"
@@ -146,7 +237,17 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
               Direct Settlement Model Active (Zero In-App Custodial Hold)
             </span>
             <span className="text-zinc-400 text-[11px]">
-              100% of ticket sales are settled immediately into your linked GTBank account (<span className="font-mono text-[#FDE68A]">0123456789</span>) via Paystack & Flutterwave.
+              {activeEvent?.payout?.bank && activeEvent?.payout?.accountNumber ? (
+                <>
+                  Payouts for <span className="text-white font-semibold">{activeEvent.title}</span> settle to{' '}
+                  <span className="font-mono text-[#FDE68A]">
+                    {activeEvent.payout.bank} ({activeEvent.payout.accountNumber})
+                  </span>{' '}
+                  via Paystack.
+                </>
+              ) : (
+                'Configure your settlement bank account when creating or editing an event to receive direct Paystack payouts.'
+              )}
             </span>
           </div>
         </div>
@@ -171,24 +272,24 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
             {currency === 'NGN' ? formatNaira(grossSalesNGN) : formatUSD(grossSalesNGN)}
           </span>
           <div className="flex items-center gap-1 text-[11px] text-emerald-400 mt-2 font-mono">
-            <span>+28.4% vs previous event</span>
+            <span>Across {displayEvents.length} hosted event{displayEvents.length === 1 ? '' : 's'}</span>
           </div>
         </div>
 
-        {/* Metric 2: Live Concurrent Traffic */}
+        {/* Metric 2: Hosted Events */}
         <div className="p-5 rounded-2xl bg-[#0E0E16] border border-white/10 relative overflow-hidden">
           <div className="flex items-center justify-between text-xs text-zinc-400 font-mono mb-2">
-            <span>LIVE CONCURRENT TRAFFIC</span>
+            <span>HOSTED EVENTS</span>
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <Activity className="w-4 h-4 text-emerald-400" />
             </div>
           </div>
           <span className="text-2xl sm:text-3xl font-mono font-black text-[#FDE68A] block">
-            {activeConcurrentLive} <span className="text-xs text-zinc-400 font-normal">active visitors</span>
+            {activeConcurrentLive} <span className="text-xs text-zinc-400 font-normal">event{activeConcurrentLive === 1 ? '' : 's'}</span>
           </span>
           <div className="flex items-center gap-1 text-[11px] text-zinc-400 mt-2 font-mono">
-            <span>{totalPageViews.toLocaleString()} total impressions</span>
+            <span>Avg. order: {currency === 'NGN' ? formatNaira(avgOrderValueNGN) : formatUSD(avgOrderValueNGN)}</span>
           </div>
         </div>
 
@@ -202,14 +303,14 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
             {totalTicketsSold} <span className="text-xs text-zinc-500 font-normal">/ {totalCapacity}</span>
           </span>
           <div className="w-full bg-white/10 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div className="bg-gralinear-to-r from-[#E5A93C] to-[#FDE68A] h-full rounded-full" style={{ width: '92.5%' }} />
+            <div className="bg-linear-to-r from-[#E5A93C] to-[#FDE68A] h-full rounded-full" style={{ width: `${checkinRate}%` }} />
           </div>
         </div>
 
-        {/* Metric 4: Gate Check-in Rate */}
+        {/* Metric 4: Capacity Utilization */}
         <div className="p-5 rounded-2xl bg-[#0E0E16] border border-white/10 relative overflow-hidden">
           <div className="flex items-center justify-between text-xs text-zinc-400 font-mono mb-2">
-            <span>GATE CHECK-IN RATE</span>
+            <span>CAPACITY UTILIZATION</span>
             <QrCode className="w-4 h-4 text-indigo-400" />
           </div>
           <span className="text-2xl sm:text-3xl font-mono font-black text-white block">
@@ -217,7 +318,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
           </span>
           <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 mt-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>4 Gate Scanners Synchronized</span>
+            <span>Gate Scanner Ready</span>
           </div>
         </div>
 
@@ -303,7 +404,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
           <div className="bg-[#0E0E16] rounded-2xl border border-white/10 p-5 shadow-xl">
             <div className="flex items-center justify-between pb-4 border-b border-white/8">
               <div>
-                <h3 className="text-base font-bold text-white font-serif">Your Hosted Events ({events.length})</h3>
+                <h3 className="text-base font-bold text-white font-serif">Your Hosted Events ({displayEvents.length})</h3>
                 <span className="text-xs text-zinc-400 font-mono">Select an event to inspect sales & traffic</span>
               </div>
               <button
@@ -315,7 +416,11 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
               </button>
             </div>
 
-            {events.length === 0 ? (
+            {isLoading ? (
+              <div className="mt-4 rounded-xl border border-white/8 bg-[#11111A] p-8 text-center text-xs text-zinc-400 font-mono">
+                Loading your hosted events from Echelontix backend...
+              </div>
+            ) : displayEvents.length === 0 ? (
               <div className="mt-4 rounded-xl border border-white/8 bg-[#11111A] p-6 text-center">
                 <p className="text-sm font-semibold text-white">No events created with this organizer account yet.</p>
                 <p className="mt-1 text-xs text-zinc-400">Create an event to manage and edit its details here.</p>
@@ -331,8 +436,9 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
               </div>
             ) : (
             <div className="space-y-3 mt-4">
-              {events.slice(0, 4).map((ev) => {
+              {displayEvents.map((ev) => {
                 const isSelected = ev.id === activeEvent?.id;
+                const eventSales = ev.revenue ?? ev.startingPrice * (ev.attendeesCount || 0);
                 return (
                   <div
                     key={ev.id}
@@ -362,11 +468,11 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4 text-right">
+                    <div className="flex items-center gap-3 text-right">
                       <div>
                         <span className="text-[10px] text-zinc-500 font-mono uppercase block">Sales Gross</span>
                         <span className="text-sm font-mono font-bold text-[#FDE68A]">
-                          {currency === 'NGN' ? formatNaira(ev.startingPrice * (ev.attendeesCount || 100)) : formatUSD(ev.startingPrice * 100)}
+                          {currency === 'NGN' ? formatNaira(eventSales) : formatUSD(eventSales)}
                         </span>
                       </div>
 
@@ -375,18 +481,33 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                           e.stopPropagation();
                           setEventToEdit(ev);
                         }}
-                        className="p-2 rounded-lg bg-white/5 hover:bg-[#E5A93C]/15 text-zinc-300 hover:text-[#FDE68A]"
+                        className="p-2 rounded-lg bg-white/5 hover:bg-[#E5A93C]/15 text-zinc-300 hover:text-[#FDE68A] cursor-pointer"
                         title="Edit Event Details"
                         aria-label={`Edit ${ev.title}`}
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
+                      {onDeleteEvent && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (window.confirm(`Are you sure you want to delete "${ev.title}"? This action cannot be undone.`)) {
+                              void onDeleteEvent(ev.id);
+                            }
+                          }}
+                          className="p-2 rounded-lg bg-white/5 hover:bg-rose-500/20 text-zinc-300 hover:text-rose-400 cursor-pointer"
+                          title="Delete Event"
+                          aria-label={`Delete ${ev.title}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectEvent(ev);
                         }}
-                        className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white"
+                        className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white cursor-pointer"
                         title="View Public Page"
                       >
                         <ArrowUpRight className="w-4 h-4" />
@@ -435,43 +556,53 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
 
         </div>
 
-        {/* Right Col (4 cols): Live Sales Stream & Recent Check-ins */}
+        {/* Right Col (4 cols): Event Revenue Breakdown & Gate Verification */}
         <div className="lg:col-span-4 space-y-6">
           
-          {/* Live Sales Transactions Stream */}
+          {/* Per-Event Revenue Summary */}
           <div className="bg-[#0E0E16] rounded-2xl border border-white/10 p-5 shadow-xl">
             <div className="flex items-center justify-between pb-3 border-b border-white/8 mb-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <h3 className="text-sm font-bold text-white font-serif">Live Sales Stream</h3>
+                <h3 className="text-sm font-bold text-white font-serif">Event Sales Summary</h3>
               </div>
-              <span className="text-[10px] font-mono text-emerald-400">Direct Settled</span>
+              <span className="text-[10px] font-mono text-emerald-400">Live Backend</span>
             </div>
 
-            <div className="space-y-2.5">
-              {liveSalesFeed.map((sale) => (
-                <div key={sale.id} className="p-2.5 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-white block">{sale.name}</span>
-                    <span className="text-[10px] text-zinc-400 font-mono">{sale.tier} (×{sale.qty}) • {sale.channel}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs font-mono font-bold text-[#FDE68A] block">
-                      {currency === 'NGN' ? formatNaira(sale.amount) : formatUSD(sale.amount)}
-                    </span>
-                    <span className="text-[9px] text-zinc-500 font-mono">{sale.time}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {displayEvents.length === 0 ? (
+              <p className="text-xs text-zinc-400 py-4 text-center">
+                Publish an event to track real-time ticket sales here.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {displayEvents.map((ev) => {
+                  const sales = ev.revenue ?? ev.startingPrice * (ev.attendeesCount || 0);
+                  return (
+                    <div key={ev.id} className="p-2.5 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between text-xs gap-2">
+                      <div className="min-w-0">
+                        <span className="font-bold text-white block truncate">{ev.title}</span>
+                        <span className="text-[10px] text-zinc-400 font-mono">
+                          {ev.attendeesCount || 0} tickets • {formatDate(ev.date)}
+                        </span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-mono font-bold text-[#FDE68A] block">
+                          {currency === 'NGN' ? formatNaira(sales) : formatUSD(sales)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Quick Gate Check-ins Stream */}
+          {/* Gate Verification Launch Card */}
           <div className="bg-[#0E0E16] rounded-2xl border border-white/10 p-5 shadow-xl">
             <div className="flex items-center justify-between pb-3 border-b border-white/8 mb-3">
               <div>
-                <h3 className="text-sm font-bold text-white font-serif">Recent Check-ins</h3>
-                <span className="text-[11px] text-zinc-400 font-mono">Live turnstile stream</span>
+                <h3 className="text-sm font-bold text-white font-serif">Gate Check-In Control</h3>
+                <span className="text-[11px] text-zinc-400 font-mono">Verify attendee tokens live</span>
               </div>
 
               <Button
@@ -485,38 +616,19 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
               </Button>
             </div>
 
-            {/* Live stream list */}
-            <div className="space-y-2.5">
-              {[
-                { name: 'Chukwuebuka Stephen', tier: 'VIP Circle', time: '1 min ago', status: 'Gate 01' },
-                { name: 'Damilola Adeleke', tier: 'Regular', time: '3 mins ago', status: 'Gate 02' },
-                { name: 'Zainab Al-Hassan', tier: 'VIP Table 04', time: '6 mins ago', status: 'VIP Concierge' },
-                { name: 'Femi Balogun', tier: 'Student Pass', time: '9 mins ago', status: 'Campus Gate' },
-              ].map((att, idx) => (
-                <div key={idx} className="p-2.5 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-bold text-white block">{att.name}</span>
-                    <span className="text-[10px] text-[#FDE68A] font-mono">{att.tier}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-emerald-400 font-mono block">{att.status}</span>
-                    <span className="text-[9px] text-zinc-500 font-mono">{att.time}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <p className="text-xs text-zinc-400 leading-relaxed mb-4">
+              Scan or enter attendee ticket tokens at the door to validate access in real time against the Echelontix backend.
+            </p>
 
-            <div className="mt-4 pt-3 border-t border-white/8 text-center">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={onOpenScanner}
-                leftIcon={<QrCode className="w-3.5 h-3.5" />}
-                className="w-full text-xs"
-              >
-                Open Camera Scanner
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onOpenScanner}
+              leftIcon={<QrCode className="w-3.5 h-3.5" />}
+              className="w-full text-xs"
+            >
+              Launch Live Gate Scanner
+            </Button>
           </div>
 
         </div>
@@ -524,13 +636,13 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
       </div>
       )}
 
-      {/* Tab: Attendee Gate Check-ins Full View */}
+      {/* Tab: Event Sales & Capacity Report */}
       {activeTab === 'attendees' && (
         <div className="bg-[#0E0E16] rounded-3xl border border-white/10 p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/8">
             <div>
-              <h3 className="text-lg font-bold text-white font-serif">Live Attendee Check-In Manifest</h3>
-              <p className="text-xs text-zinc-400">Synchronized across all handheld Android/iOS and QR gate turnstiles.</p>
+              <h3 className="text-lg font-bold text-white font-serif">Hosted Events & Attendance Report</h3>
+              <p className="text-xs text-zinc-400">Live figures synchronized from your creator dashboard.</p>
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -540,7 +652,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                 onClick={handleExportAttendees}
                 leftIcon={<Download className="w-3.5 h-3.5" />}
               >
-                Export CSV Manifest
+                Export CSV Report
               </Button>
               <Button
                 size="sm"
@@ -548,50 +660,54 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                 onClick={onOpenScanner}
                 leftIcon={<QrCode className="w-3.5 h-3.5" />}
               >
-                Open Camera Scanner
+                Launch Gate Scanner
               </Button>
             </div>
           </div>
 
-          <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/8 text-zinc-400 font-mono text-[11px] uppercase">
-                  <th className="pb-3 pr-4">Pass ID</th>
-                  <th className="pb-3 px-4">Holder Name</th>
-                  <th className="pb-3 px-4">Ticket Tier</th>
-                  <th className="pb-3 px-4">Amount</th>
-                  <th className="pb-3 px-4">Gate & Status</th>
-                  <th className="pb-3 pl-4 text-right">Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {[
-                  { id: 'ECH-849201', name: 'Chukwuebuka Stephen', tier: 'VIP Golden Circle', amount: 35000, status: 'Checked-In (Gate 01)', time: '1 min ago' },
-                  { id: 'ECH-194022', name: 'Damilola Adeleke', tier: 'Early Bird Regular', amount: 15000, status: 'Checked-In (Gate 02)', time: '3 mins ago' },
-                  { id: 'ECH-774019', name: 'Tunde Bakare', tier: 'VIP Table for 6', amount: 350000, status: 'Checked-In (VIP Concierge)', time: '6 mins ago' },
-                  { id: 'ECH-339102', name: 'Zainab Al-Hassan', tier: 'Regular Lawn Pass', amount: 8000, status: 'Checked-In (Gate 03)', time: '8 mins ago' },
-                  { id: 'ECH-552910', name: 'Femi Balogun', tier: 'Student All-Access', amount: 4500, status: 'Checked-In (Campus Gate)', time: '12 mins ago' },
-                  { id: 'ECH-904128', name: 'Ngozi Eze', tier: 'Sunset Guest Pass', amount: 35000, status: 'Checked-In (Sky Gate)', time: '15 mins ago' },
-                ].map((row, idx) => (
-                  <tr key={idx} className="hover:bg-white/5 transition-colors">
-                    <td className="py-3 pr-4 font-mono font-bold text-[#FDE68A]">{row.id}</td>
-                    <td className="py-3 px-4 font-bold text-white">{row.name}</td>
-                    <td className="py-3 px-4 text-zinc-300">{row.tier}</td>
-                    <td className="py-3 px-4 font-mono text-zinc-300">
-                      {currency === 'NGN' ? formatNaira(row.amount) : formatUSD(row.amount)}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                        <CheckCircle2 className="w-3 h-3" /> {row.status}
-                      </span>
-                    </td>
-                    <td className="py-3 pl-4 text-right font-mono text-zinc-500">{row.time}</td>
+          {displayEvents.length === 0 ? (
+            <div className="py-10 text-center text-xs text-zinc-400">
+              No hosted events found yet. Create an event to inspect attendance and revenue.
+            </div>
+          ) : (
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/8 text-zinc-400 font-mono text-[11px] uppercase">
+                    <th className="pb-3 pr-4">Event ID</th>
+                    <th className="pb-3 px-4">Event Title</th>
+                    <th className="pb-3 px-4">Date</th>
+                    <th className="pb-3 px-4">Tickets Issued</th>
+                    <th className="pb-3 px-4">Gross Revenue</th>
+                    <th className="pb-3 pl-4 text-right">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {displayEvents.map((ev) => {
+                    const sales = ev.revenue ?? ev.startingPrice * (ev.attendeesCount || 0);
+                    return (
+                      <tr key={ev.id} className="hover:bg-white/5 transition-colors">
+                        <td className="py-3 pr-4 font-mono font-bold text-[#FDE68A]">#{ev.id}</td>
+                        <td className="py-3 px-4 font-bold text-white">{ev.title}</td>
+                        <td className="py-3 px-4 text-zinc-300 font-mono">{formatDate(ev.date)}</td>
+                        <td className="py-3 px-4 font-mono text-zinc-300">
+                          {ev.attendeesCount || 0} / {ev.maxCapacity || 0}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-zinc-300">
+                          {currency === 'NGN' ? formatNaira(sales) : formatUSD(sales)}
+                        </td>
+                        <td className="py-3 pl-4 text-right">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            <CheckCircle2 className="w-3 h-3" /> Active
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -599,11 +715,66 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
         event={eventToEdit}
         isOpen={Boolean(eventToEdit)}
         onClose={() => setEventToEdit(null)}
-        onSave={(updatedEvent) => {
-          onUpdateEvent(updatedEvent);
+        onSave={async (updatedEvent, imageFile) => {
+          await onUpdateEvent(updatedEvent, imageFile);
           setEventToEdit(null);
         }}
       />
+
+      <Modal
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
+        title="Update Organizer Profile"
+        subtitle="Keep your creator brand and contact details up to date."
+        maxWidth="lg"
+      >
+        <form onSubmit={handleSaveProfile} className="space-y-4">
+          <Input
+            label="Full Name"
+            value={profileForm.name}
+            onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))}
+            required
+          />
+          <Input
+            label="Brand / Organization Name"
+            value={profileForm.brandName}
+            onChange={(e) => setProfileForm((p) => ({ ...p, brandName: e.target.value }))}
+            required
+          />
+          <Input
+            label="Email Address"
+            type="email"
+            value={profileForm.email}
+            onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))}
+            required
+          />
+          <Input
+            label="Phone Number"
+            value={profileForm.phone}
+            onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
+            required
+          />
+          <Input
+            label="Address"
+            value={profileForm.address}
+            onChange={(e) => setProfileForm((p) => ({ ...p, address: e.target.value }))}
+            required
+          />
+          {profileError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+              {profileError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <Button type="button" variant="ghost" onClick={() => setIsEditProfileOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="gold" isLoading={isSavingProfile}>
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
     </div>
   );
