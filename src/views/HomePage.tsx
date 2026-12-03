@@ -32,6 +32,7 @@ export interface HomePageProps {
   onToggleSave: (id: string) => void;
   onNavigate: (tab: string) => void;
   onOpenCreateEvent: () => void;
+  onOpenOrganizerSignUp: () => void;
   onStartSellingClick?: () => void;
   onOpenJoinCommunity: () => void;
   onOpenScannerDemo: () => void;
@@ -57,6 +58,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onToggleSave,
   onNavigate,
   onOpenCreateEvent,
+  onOpenOrganizerSignUp,
   onStartSellingClick,
   onOpenJoinCommunity,
   onOpenScannerDemo,
@@ -71,7 +73,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         liveEventCount={upcomingEvents.length}
         featuredEventTitle={upcomingEvents[0]?.title}
         onExploreClick={() => onNavigate('explore')}
-        onOrganizerClick={handleHostClick}
+        onOrganizerClick={isOrganizer ? handleHostClick : onOpenOrganizerSignUp}
         onOpenFeaturedEvent={() => {
           if (upcomingEvents[0]) onSelectEvent(upcomingEvents[0]);
         }}

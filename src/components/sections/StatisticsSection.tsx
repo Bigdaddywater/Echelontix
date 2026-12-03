@@ -54,7 +54,7 @@ export const StatisticsSection: React.FC<StatisticsSectionProps> = ({ events = [
   ];
 
   return (
-    <section className="py-20 bg-[#09090F] border-y border-white/8 relative">
+    <section className="py-8 sm:py-10 lg:py-12 bg-[#09090F] border-y border-white/8 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Headline */}
         <div className="text-center mb-12">

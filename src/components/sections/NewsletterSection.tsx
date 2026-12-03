@@ -18,7 +18,7 @@ export const NewsletterSection: React.FC = () => {
   };
 
   return (
-    <section className="py-20 sm:py-24 bg-[#070709] relative overflow-hidden">
+    <section className="py-10 sm:py-12 lg:py-14 bg-[#070709] relative overflow-hidden">
       
       {/* Subtle Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-[#E5A93C]/10 blur-[140px] pointer-events-none rounded-full" />

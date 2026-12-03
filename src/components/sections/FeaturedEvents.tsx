@@ -67,7 +67,7 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
   const displayedEvents = filteredEvents.slice(0, isMobile ? 4 : 9);
 
   return (
-    <section className="py-14 sm:py-20 md:py-24 bg-[#09090F] relative">
+    <section className="py-8 sm:py-10 md:py-12 bg-[#09090F] relative">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         
         {/* Section Top Header */}

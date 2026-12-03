@@ -17,7 +17,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   featuredEventTitle,
   onExploreClick,
   onOrganizerClick,
-  onOpenFeaturedEvent
+  onOpenFeaturedEvent,
 }) => {
   const pillText =
     liveEventCount > 0

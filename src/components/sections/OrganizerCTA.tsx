@@ -13,7 +13,7 @@ export const OrganizerCTA: React.FC<OrganizerCTAProps> = ({
   onOpenScannerDemo,
 }) => {
   return (
-    <section className="py-20 sm:py-28 bg-[#09090F] relative overflow-hidden">
+    <section className="py-10 sm:py-12 lg:py-14 bg-[#09090F] relative overflow-hidden">
       
       {/* Decorative Glow */}
       <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-[#E5A93C]/10 blur-[160px] pointer-events-none rounded-full" />
