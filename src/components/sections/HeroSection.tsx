@@ -13,7 +13,7 @@ export interface HeroSectionProps {
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onExploreClick,
   onOrganizerClick,
-  onOpenFeaturedEvent
+  onOpenFeaturedEvent,
 }) => {
   return (
     <section className="relative min-h-[90vh] lg:min-h-screen flex items-center justify-center pt-24 pb-16 overflow-hidden bg-[#070709]">
@@ -43,7 +43,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-[#E5A93C]/40 backdrop-blur-md shadow-lg shadow-[#E5A93C]/10">
             <span className="w-2 h-2 rounded-full bg-[#E5A93C] animate-ping" />
             <span className="text-xs sm:text-sm font-semibold tracking-wide text-zinc-200">
-              Detty December & Campus Soundclash 2026 Passes Live
+              The Christmas Grotto December 2026 | Passes Live
             </span>
             <Sparkles className="w-3.5 h-3.5 text-[#E5A93C]" />
           </div>

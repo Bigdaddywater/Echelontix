@@ -1,6 +1,5 @@
 import React from 'react';
 import { Home, Compass, Search, Heart, Ticket, User, QrCode } from 'lucide-react';
-import { UserProfile } from '../../types';
 
 export interface MobileNavProps {
   activeTab: string;
@@ -8,7 +7,6 @@ export interface MobileNavProps {
   onNavigate?: (tab: string) => void;
   savedCount?: number;
   ticketsCount?: number;
-  currentUser?: UserProfile | null;
   onOpenSearch?: () => void;
 }
 
@@ -18,7 +16,6 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   onNavigate,
   savedCount = 0,
   ticketsCount = 0,
-  currentUser = null,
   onOpenSearch,
 }) => {
   const handleNav = (tab: string) => {
