@@ -92,7 +92,7 @@ export async function apiFetch<T = any>(
 
   const baseUrl = getApiBaseUrl();
   if (!absoluteUrl && !baseUrl) {
-    throw new ApiError('Backend API URL (NEXT_PUBLIC_API_URL) is not configured.', 500);
+    throw new ApiError('Service is temporarily unavailable. Please try again shortly.', 500);
   }
 
   const targetUrl = absoluteUrl

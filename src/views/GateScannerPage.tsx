@@ -72,7 +72,7 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
       if (!isApiConfigured()) {
         setScanResult({
           status: 'invalid',
-          message: 'Backend API URL (NEXT_PUBLIC_API_URL) is not configured for live ticket verification.',
+          message: 'Ticket verification service is temporarily unavailable. Please try again shortly.',
         });
         return;
       }

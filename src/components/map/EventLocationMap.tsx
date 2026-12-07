@@ -15,14 +15,9 @@ import {
   ShieldCheck, 
   Copy, 
   Check, 
-  ExternalLink, 
-  Key, 
-  Sparkles,
-  Info,
-  Maximize2
+  ExternalLink
 } from 'lucide-react';
 import { EventItem } from '../../types';
-import { Button } from '../ui/Button';
 
 export interface EventLocationMapProps {
   event: EventItem;
@@ -49,7 +44,6 @@ export const EventLocationMap: React.FC<EventLocationMapProps> = ({
   apiKey,
 }) => {
   const [copied, setCopied] = useState(false);
-  const [showKeyGuide, setShowKeyGuide] = useState(false);
   const [markerRef, marker] = useAdvancedMarkerRef();
   const [infoOpen, setInfoOpen] = useState(true);
 
@@ -122,7 +116,6 @@ export const EventLocationMap: React.FC<EventLocationMapProps> = ({
               defaultCenter={coordinates}
               defaultZoom={15}
               mapId="ECHELON_EVENT_MAP"
-              internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
               style={{ width: '100%', height: '100%' }}
               gestureHandling="cooperative"
             >
@@ -196,45 +189,8 @@ export const EventLocationMap: React.FC<EventLocationMapProps> = ({
                   <span>Launch Turn-by-Turn GPS</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
-
-                <button
-                  onClick={() => setShowKeyGuide(!showKeyGuide)}
-                  className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 bg-white/5 hover:bg-white/10 px-2.5 py-1.5 rounded-xl border border-white/10 transition-colors cursor-pointer"
-                >
-                  <Key className="w-3 h-3 text-[#E5A93C]" />
-                  <span>{showKeyGuide ? 'Hide API Setup' : 'API Key Status'}</span>
-                </button>
               </div>
             </div>
-
-            {/* API Key Modal / Helper Info Box */}
-            {showKeyGuide && (
-              <div className="absolute inset-x-4 top-4 bottom-4 z-20 bg-[#10101C]/95 backdrop-blur-md rounded-xl border border-[#E5A93C]/40 p-4 text-left overflow-y-auto custom-scrollbar">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#E5A93C]">
-                    <Key className="w-4 h-4" />
-                    <span>GOOGLE MAPS PLATFORM KEY REQUIRED</span>
-                  </div>
-                  <button 
-                    onClick={() => setShowKeyGuide(false)}
-                    className="text-xs text-zinc-400 hover:text-white px-2 py-0.5 rounded bg-white/10 cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <p className="text-xs text-zinc-300 mb-2">
-                  To render the live vector Google Map tiles directly inside the applet:
-                </p>
-                <ol className="text-[11px] text-zinc-300 space-y-1.5 list-decimal pl-4">
-                  <li>
-                    Get an API key: <a href="https://console.cloud.google.com/google/maps-apis/start?utm_campaign=gmp-code-assist-ais" target="_blank" rel="noopener noreferrer" className="text-[#FDE68A] underline">Google Cloud Console</a>
-                  </li>
-                  <li>Open <strong>Settings</strong> (⚙️ gear icon, top-right) → <strong>Secrets</strong></li>
-                  <li>Add Secret Name: <code className="bg-black/50 px-1 py-0.5 rounded text-[#FDE68A]">GOOGLE_MAPS_PLATFORM_KEY</code></li>
-                  <li>Paste your key and press Enter. (App rebuilds automatically).</li>
-                </ol>
-              </div>
-            )}
           </div>
         )}
       </div>

@@ -314,7 +314,7 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
       const PaystackPop = (window as unknown as { PaystackPop?: any }).PaystackPop;
 
       if (!paystackKey) {
-        setCheckoutError('Paystack public key (NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY) is not configured.');
+        setCheckoutError('Payment service is temporarily unavailable. Please try again later.');
         return;
       }
 
