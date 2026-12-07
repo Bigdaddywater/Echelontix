@@ -14,6 +14,7 @@ import { isEventPast } from '../utils/formatters';
 
 export interface HomePageProps {
   events: EventItem[];
+  isOrganizer?: boolean;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -40,6 +41,7 @@ export interface HomePageProps {
 
 export const HomePage: React.FC<HomePageProps> = ({
   events,
+  isOrganizer = false,
   isLoading = false,
   error = null,
   onRetry,

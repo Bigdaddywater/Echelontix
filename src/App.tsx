@@ -551,6 +551,7 @@ export default function App() {
         {currentRoute === 'home' && (
           <HomePage
             events={events}
+            isOrganizer={currentUser?.role === 'organizer'}
             isLoading={isLoadingEvents}
             error={eventsError}
             onRetry={refreshAllEvents}
@@ -571,7 +572,7 @@ export default function App() {
             onOpenCreateEvent={handleStartSellingTickets}
             onOpenOrganizerSignUp={() => {
               setAuthInitialRole('organizer');
-              setCurrentRoute('signup');
+              handleNavigate('signup');
             }}
             onStartSellingClick={handleStartSellingTickets}
             onOpenJoinCommunity={() => setIsCommunityModalOpen(true)}
