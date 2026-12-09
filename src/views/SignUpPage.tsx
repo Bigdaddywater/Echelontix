@@ -67,7 +67,6 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
     try {
       await signupUser(pending);
       onSignupInitiated(pending);
-      onNavigate('verify-email');
     } catch (err) {
       const message =
         err instanceof ApiError

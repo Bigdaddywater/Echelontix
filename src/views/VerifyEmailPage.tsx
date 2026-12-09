@@ -1,25 +1,52 @@
-import React, { useRef, useState } from 'react';
-import { CheckCircle2, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, ShieldCheck, ArrowRight, ArrowLeft, RefreshCw } from 'lucide-react';
 import { PendingSignupData, UserProfile } from '../types';
 import { Button } from '../components/ui/Button';
-import { ApiError, verifyEmailAndCreateProfile } from '../services/api';
+import { ApiError, resendVerificationCode, verifyEmailAndCreateProfile } from '../services/api';
+
+const RESEND_COOLDOWN_SECONDS = 45;
 
 export interface VerifyEmailPageProps {
   pendingSignup: PendingSignupData | null;
   onVerificationSuccess: (user: UserProfile) => void;
+  onClearPendingSignup?: () => void;
   onNavigate: (route: string) => void;
 }
 
 export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({
   pendingSignup,
   onVerificationSuccess,
+  onClearPendingSignup,
   onNavigate,
 }) => {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+  const [isCodeExpired, setIsCodeExpired] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(RESEND_COOLDOWN_SECONDS);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+
+    const timer = setInterval(() => {
+      setCooldownSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [cooldownSeconds]);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleDigitChange = (idx: number, val: string) => {
     const cleaned = val.replace(/\s+/g, '');
@@ -54,6 +81,8 @@ export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setInfoMsg('');
+    setIsCodeExpired(false);
 
     if (!pendingSignup) {
       setErrorMsg('No pending registration found. Please create an account first.');
@@ -71,10 +100,21 @@ export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({
     try {
       const { user } = await verifyEmailAndCreateProfile(pendingSignup, code);
       setIsSuccess(true);
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         onVerificationSuccess(user);
       }, 1000);
     } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 400 &&
+        err.message.toLowerCase().includes('expired')
+      ) {
+        setIsCodeExpired(true);
+        setCooldownSeconds(0);
+        setErrorMsg(`${err.message} Click "Resend Code" below to receive a new one.`);
+        return;
+      }
+
       const message =
         err instanceof ApiError
           ? err.message
@@ -82,6 +122,56 @@ export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({
       setErrorMsg(message);
     } finally {
       setIsVerifying(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!pendingSignup || isResending || cooldownSeconds > 0) return;
+
+    setErrorMsg('');
+    setInfoMsg('');
+    setIsResending(true);
+
+    try {
+      const res = await resendVerificationCode({
+        email: pendingSignup.email,
+        username: pendingSignup.name,
+        password: pendingSignup.password,
+      });
+
+      setOtp(['', '', '', '', '', '']);
+      setIsCodeExpired(false);
+      setInfoMsg(res.message);
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+      inputRefs.current[0]?.focus();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setErrorMsg('');
+        setInfoMsg('Account already verified. Redirecting to login...');
+        redirectTimerRef.current = setTimeout(() => {
+          onClearPendingSignup?.();
+          onNavigate('login');
+        }, 1500);
+        return;
+      }
+
+      if (err instanceof ApiError && err.status === 404) {
+        setInfoMsg('');
+        setErrorMsg('Session expired, please sign up again.');
+        redirectTimerRef.current = setTimeout(() => {
+          onClearPendingSignup?.();
+          onNavigate('signup');
+        }, 1800);
+        return;
+      }
+
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : 'Failed to resend verification code. Please try again.';
+      setErrorMsg(message);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -125,6 +215,12 @@ export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({
                 </div>
               )}
 
+              {infoMsg && (
+                <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs text-left">
+                  {infoMsg}
+                </div>
+              )}
+
               <div className="flex justify-center gap-2 sm:gap-2.5">
                 {otp.map((digit, idx) => (
                   <input
@@ -154,6 +250,35 @@ export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({
               >
                 Verify & Complete Profile
               </Button>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-center gap-2 text-xs text-zinc-400">
+                  <span>{isCodeExpired ? 'Code expired?' : "Didn't receive the code?"}</span>
+                  <button
+                    id="resend-verification-code-btn"
+                    type="button"
+                    onClick={handleResendCode}
+                    disabled={isResending || cooldownSeconds > 0 || !pendingSignup}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      isCodeExpired
+                        ? 'bg-[#E5A93C]/20 border border-[#E5A93C] text-[#FDE68A] animate-pulse hover:bg-[#E5A93C]/30'
+                        : 'bg-white/5 border border-white/10 text-[#E5A93C] hover:bg-white/10 hover:text-[#FDE68A]'
+                    }`}
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isResending ? 'animate-spin' : ''}`} />
+                    <span>
+                      {isResending
+                        ? 'Sending...'
+                        : cooldownSeconds > 0
+                        ? `Resend code in ${cooldownSeconds}s`
+                        : 'Resend Code'}
+                    </span>
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-500">
+                  Verification codes are valid for 5 minutes.
+                </p>
+              </div>
 
               <button
                 type="button"

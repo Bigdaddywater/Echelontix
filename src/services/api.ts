@@ -448,11 +448,46 @@ export async function signupUser(pending: PendingSignupData): Promise<void> {
   });
 }
 
+export interface ResendCodePayload {
+  email: string;
+  username?: string;
+  password?: string;
+}
+
+export async function resendVerificationCode(
+  payload: ResendCodePayload
+): Promise<{ message: string }> {
+  const body: Record<string, string> = {
+    email: payload.email.trim(),
+  };
+
+  if (payload.username && payload.username.trim().length >= 3) {
+    body.username = payload.username.trim();
+  }
+  if (payload.password && payload.password.length >= 8) {
+    body.password = payload.password;
+  }
+
+  const data = await apiFetch<{ message?: string }>('/auth/resend-verification-code', {
+    method: 'POST',
+    body,
+  });
+
+  return {
+    message: data?.message || 'A new verification code has been sent to your email',
+  };
+}
+
 export async function verifyEmailAndCreateProfile(
   pending: PendingSignupData,
   code: string
 ): Promise<{ token: string; user: UserProfile }> {
-  await apiFetch('/auth/verify-code', {
+  const verifyRes = await apiFetch<{
+    access_token?: string;
+    token?: string;
+    user_id?: string;
+    profile?: Record<string, any>;
+  }>('/auth/verify-code', {
     method: 'POST',
     body: {
       email: pending.email,
@@ -460,18 +495,27 @@ export async function verifyEmailAndCreateProfile(
     },
   });
 
-  const loginRes = await apiFetch<{ access_token?: string; token?: string; user_id?: string }>(
-    '/auth/login',
-    {
-      method: 'POST',
-      body: {
-        email: pending.email,
-        password: pending.password,
-      },
-    }
-  );
+  let token = verifyRes?.access_token || verifyRes?.token;
+  let userId =
+    verifyRes?.user_id ||
+    (verifyRes?.profile?.user_id ? String(verifyRes.profile.user_id) : undefined) ||
+    (verifyRes?.profile?.id ? String(verifyRes.profile.id) : undefined);
 
-  const token = loginRes.access_token || loginRes.token;
+  if (!token) {
+    const loginRes = await apiFetch<{ access_token?: string; token?: string; user_id?: string }>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: {
+          email: pending.email,
+          password: pending.password,
+        },
+      }
+    );
+    token = loginRes.access_token || loginRes.token;
+    userId = userId || loginRes.user_id;
+  }
+
   if (!token) {
     throw new ApiError(
       'Verification succeeded, but no authentication token was returned to create profile.',
@@ -508,13 +552,13 @@ export async function verifyEmailAndCreateProfile(
     });
     return {
       token,
-      user: mapBackendProfileToUserProfile(profileRes, loginRes.user_id),
+      user: mapBackendProfileToUserProfile(profileRes, userId),
     };
   } catch {
     return {
       token,
       user: {
-        id: loginRes.user_id || `usr_${Date.now()}`,
+        id: userId || `usr_${Date.now()}`,
         name: pending.name,
         email: pending.email,
         phone: pending.phone,

@@ -646,6 +646,8 @@ export default function App() {
               initialRole={authInitialRole}
               onSignupInitiated={(pending) => {
                 setPendingSignup(pending);
+                setCurrentRoute('verify-email');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
                 showToast(`Verification code sent to ${pending.email}!`);
               }}
               onNavigate={handleNavigate}
@@ -680,6 +682,7 @@ export default function App() {
               onVerificationSuccess={(user) =>
                 handleAuthComplete(user, `Welcome to Echelon, ${user.name}!`)
               }
+              onClearPendingSignup={() => setPendingSignup(null)}
               onNavigate={handleNavigate}
             />
           </GuestOnlyRoute>
