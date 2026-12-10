@@ -142,7 +142,7 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
             SUB-SECOND <span className="text-gold-metallic">GATE SCANNER</span>
           </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Real-time cryptographic ticket verification via Echelontix backend
+            Real-time ticket verification for fast gate check-in
           </p>
         </div>
 
@@ -178,7 +178,7 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
               LIVE TOKEN VERIFIER
             </span>
-            <span>ECHELONTIX GATE API</span>
+            <span>LIVE CHECK-IN</span>
           </div>
         </div>
 
@@ -226,7 +226,7 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
         {/* Manual / Hardware Scanner Lookup */}
         <form onSubmit={handleSubmit} className="pt-4 border-t border-white/8 max-w-lg mx-auto">
           <label className="text-[11px] font-mono uppercase text-zinc-400 block mb-1.5 text-left">
-            Ticket Token or QR Payload
+            Ticket Code or QR Scan
           </label>
           <div className="flex gap-2">
             <Input

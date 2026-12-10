@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { MapPin, Star, Heart, Ticket, Users, ShieldCheck, Sparkles } from 'lucide-react';
 import { EventItem } from '../../types';
-import { formatNaira, formatShortDate, isEventPast } from '../../utils/formatters';
+import { formatNaira, formatShortDate, getEventTimeStatus } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
@@ -22,7 +22,9 @@ export const EventCard: React.FC<EventCardProps> = ({
   onQuickBuy,
 }) => {
   const shortDate = formatShortDate(event.date);
-  const isPast = isEventPast(event.date);
+  const eventStatus = getEventTimeStatus(event.date);
+  const isPast = eventStatus === 'past';
+  const isLive = eventStatus === 'live';
   const formattedPrice = formatNaira(event.startingPrice);
   const capacityPercent = Math.min(100, Math.round((event.attendeesCount / event.maxCapacity) * 100));
 
@@ -55,6 +57,12 @@ export const EventCard: React.FC<EventCardProps> = ({
 
         {/* Category & VIP Tags (Top Right) */}
         <div className="absolute top-2 right-2 sm:top-3.5 sm:right-3.5 flex items-center gap-1">
+          {isLive && (
+            <span className="inline-flex items-center gap-1 bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 text-[8px] sm:text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+              <span>Live Now</span>
+            </span>
+          )}
           {isPast && (
             <span className="bg-rose-500/20 text-rose-200 border border-rose-400/40 text-[8px] sm:text-[10px] px-1.5 py-0.5 rounded-full font-bold">
               Event Past

@@ -220,7 +220,7 @@ export default function App() {
       const msg =
         err instanceof ApiError
           ? err.message
-          : 'Could not load events from the server. Please try again.';
+          : 'Could not load events right now. Please try again.';
       setEventsError(msg);
       console.error('Failed to load events from backend:', err);
     } finally {

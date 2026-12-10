@@ -42,7 +42,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const message =
         err instanceof ApiError
           ? err.message
-          : 'Invalid credentials or server error. Please try again.';
+          : 'Invalid credentials or unable to sign in right now. Please try again.';
       setErrorMsg(message);
     } finally {
       setIsLoading(false);

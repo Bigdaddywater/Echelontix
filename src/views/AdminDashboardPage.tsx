@@ -575,7 +575,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <span>Paystack Direct Settlement Gateway</span>
                   <span className="text-emerald-400 font-mono">100% HEALTHY</span>
                 </div>
-                <p className="text-zinc-400 text-[11px]">Avg webhook confirmation speed: 180ms • 0 pending retries</p>
+                <p className="text-zinc-400 text-[11px]">Instant payment confirmation • 0 pending retries</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#12121E] border border-white/8 space-y-1">
@@ -583,7 +583,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <span>Flutterwave Direct Settlement Gateway</span>
                   <span className="text-emerald-400 font-mono">100% HEALTHY</span>
                 </div>
-                <p className="text-zinc-400 text-[11px]">Avg webhook confirmation speed: 210ms • Zero dropped packets</p>
+                <p className="text-zinc-400 text-[11px]">Instant payment confirmation • All settlements active</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#12121E] border border-white/8 space-y-1">

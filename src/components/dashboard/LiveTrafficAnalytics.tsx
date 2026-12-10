@@ -70,7 +70,7 @@ export const LiveTrafficAnalytics: React.FC<LiveTrafficAnalyticsProps> = ({
           <span className="text-xl sm:text-2xl font-mono font-black text-white block">
             {formatNaira(grossRevenue)}
           </span>
-          <span className="text-[10px] text-zinc-400 font-mono">Backend dashboard total</span>
+          <span className="text-[10px] text-zinc-400 font-mono">Total ticket revenue</span>
         </div>
 
         <div className="p-4 rounded-2xl bg-[#0E0E16] border border-white/8">
@@ -149,7 +149,7 @@ export const LiveTrafficAnalytics: React.FC<LiveTrafficAnalyticsProps> = ({
         <div className="lg:col-span-5 p-6 rounded-3xl bg-[#0E0E16] border border-white/10 shadow-xl space-y-4">
           <div className="pb-3 border-b border-white/8">
             <h3 className="text-base font-bold text-white font-serif">Event Venue & Payout</h3>
-            <p className="text-xs text-zinc-400">Live configuration synced with backend</p>
+            <p className="text-xs text-zinc-400">Live event & payout details</p>
           </div>
 
           <div className="p-4 rounded-2xl bg-[#12121E] border border-white/6 space-y-1.5">

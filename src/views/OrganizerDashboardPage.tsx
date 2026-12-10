@@ -415,7 +415,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
 
             {isLoading ? (
               <div className="mt-4 rounded-xl border border-white/8 bg-[#11111A] p-8 text-center text-xs text-zinc-400 font-mono">
-                Loading your hosted events from Echelontix backend...
+                Loading your hosted events...
               </div>
             ) : displayEvents.length === 0 ? (
               <div className="mt-4 rounded-xl border border-white/8 bg-[#11111A] p-6 text-center">
@@ -563,7 +563,6 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                 <h3 className="text-sm font-bold text-white font-serif">Event Sales Summary</h3>
               </div>
-              <span className="text-[10px] font-mono text-emerald-400">Live Backend</span>
             </div>
 
             {displayEvents.length === 0 ? (
@@ -614,7 +613,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
             </div>
 
             <p className="text-xs text-zinc-400 leading-relaxed mb-4">
-              Scan or enter attendee ticket tokens at the door to validate access in real time against the Echelontix backend.
+              Scan or enter attendee ticket codes at the door to validate entry in real time.
             </p>
 
             <Button

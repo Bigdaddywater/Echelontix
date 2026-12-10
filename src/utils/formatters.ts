@@ -37,9 +37,11 @@ export function formatShortDate(dateString: string): { day: string; month: strin
   }
 }
 
-export function isEventPast(dateString: string, now = new Date()): boolean {
+export type EventTimeStatus = 'live' | 'upcoming' | 'past';
+
+export function getEventTimeStatus(dateString: string, now = new Date()): EventTimeStatus {
   const eventDate = dateString.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return 'upcoming';
   const [year, month, day] = eventDate.split('-').map(Number);
   const parsedEventDate = new Date(year, month - 1, day);
   if (
@@ -47,7 +49,7 @@ export function isEventPast(dateString: string, now = new Date()): boolean {
     parsedEventDate.getMonth() !== month - 1 ||
     parsedEventDate.getDate() !== day
   ) {
-    return false;
+    return 'upcoming';
   }
 
   const today = [
@@ -56,7 +58,13 @@ export function isEventPast(dateString: string, now = new Date()): boolean {
     now.getDate().toString().padStart(2, '0'),
   ].join('-');
 
-  return eventDate < today;
+  if (eventDate < today) return 'past';
+  if (eventDate === today) return 'live';
+  return 'upcoming';
+}
+
+export function isEventPast(dateString: string, now = new Date()): boolean {
+  return getEventTimeStatus(dateString, now) === 'past';
 }
 
 export function getTimeRemaining(targetDateStr: string) {
