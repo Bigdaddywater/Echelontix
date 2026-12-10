@@ -925,9 +925,9 @@ SECURITY INSTRUCTIONS:
 
                   <div className="flex items-center gap-3">
                     <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(issuedTicket.qrCodeValue)}&bgcolor=0E0E16&color=E5A93C`}
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(issuedTicket.qrCodeValue)}`}
                       alt="Encrypted Gate QR"
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-black p-1 border border-[#E5A93C]/40 shrink-0"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-white p-1.5 border border-[#E5A93C]/40 shrink-0"
                     />
                     <div className="space-y-1 text-xs min-w-0">
                       <p className="font-bold text-white truncate">{issuedTicket.holderName}</p>
