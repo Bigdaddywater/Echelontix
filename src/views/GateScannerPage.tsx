@@ -398,33 +398,33 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
               <div className="absolute -bottom-1 -right-1 w-7 h-7 border-b-4 border-r-4 border-[#E5A93C] rounded-br-lg" />
 
               {(!isCameraActive || isInitializingCamera || isVerifying) && (
-                <div className="text-center p-4 bg-black/60 backdrop-blur-sm rounded-xl">
+                <div className="text-center px-3.5 py-2.5 bg-black/70 backdrop-blur-sm rounded-xl whitespace-nowrap">
                   {isVerifying || isInitializingCamera ? (
-                    <Loader2 className="w-9 h-9 text-[#E5A93C] mx-auto mb-2 animate-spin" />
+                    <Loader2 className="w-8 h-8 text-[#E5A93C] mx-auto mb-1.5 animate-spin" />
                   ) : (
-                    <Camera className="w-9 h-9 text-[#E5A93C] mx-auto mb-2 opacity-80" />
+                    <Camera className="w-8 h-8 text-[#E5A93C] mx-auto mb-1.5 opacity-80" />
                   )}
-                  <span className="text-[11px] font-mono text-zinc-200 block">
+                  <span className="text-[11px] font-mono text-zinc-200 block whitespace-nowrap">
                     {isVerifying
                       ? 'Verifying ticket...'
                       : isInitializingCamera
                       ? 'Starting camera...'
-                      : 'Camera paused — tap Start Camera'}
+                      : 'Tap Start Camera'}
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[10px] text-zinc-300 font-mono z-10 pointer-events-none bg-black/50 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/10">
-              <span className="flex items-center gap-1.5">
+            <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2 text-[10px] text-zinc-300 font-mono z-10 pointer-events-none bg-black/50 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/10">
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
                 <span
-                  className={`w-2 h-2 rounded-full ${
+                  className={`w-2 h-2 rounded-full shrink-0 ${
                     isCameraActive ? 'bg-emerald-400 animate-ping' : 'bg-zinc-500'
                   }`}
                 />
-                {isCameraActive ? 'CAMERA SCANNING' : 'SCANNER STANDBY'}
+                <span>{isCameraActive ? 'CAMERA SCANNING' : 'SCANNER STANDBY'}</span>
               </span>
-              <span>LIVE CHECK-IN</span>
+              <span className="whitespace-nowrap">LIVE CHECK-IN</span>
             </div>
           </div>
 
@@ -442,7 +442,7 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
                   <Camera className="w-4 h-4" />
                 )
               }
-              className="font-bold cursor-pointer"
+              className="font-bold cursor-pointer whitespace-nowrap"
             >
               {isCameraActive ? 'Stop Camera' : 'Start Camera'}
             </Button>
@@ -454,7 +454,7 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
                 variant="glass"
                 onClick={handleFlipCamera}
                 leftIcon={<SwitchCamera className="w-4 h-4 text-[#E5A93C]" />}
-                className="cursor-pointer"
+                className="cursor-pointer whitespace-nowrap"
               >
                 Flip Camera
               </Button>
@@ -576,6 +576,7 @@ export const GateScannerPage: React.FC<GateScannerPageProps> = ({ onBack }) => {
               variant="gold"
               isLoading={isVerifying}
               disabled={!ticketCodeInput.trim()}
+              className="whitespace-nowrap shrink-0"
             >
               Verify Pass
             </Button>
