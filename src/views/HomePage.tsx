@@ -18,7 +18,6 @@ export interface HomePageProps {
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
-  currency: 'NGN' | 'USD';
   savedEventIds: string[];
   searchQuery: string;
   selectedLocation: string;
@@ -45,7 +44,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   isLoading = false,
   error = null,
   onRetry,
-  currency,
   savedEventIds,
   searchQuery,
   selectedLocation,
@@ -102,7 +100,6 @@ export const HomePage: React.FC<HomePageProps> = ({
         isLoading={isLoading}
         error={error}
         onRetry={onRetry}
-        currency={currency}
         savedEventIds={savedEventIds}
         onToggleSave={onToggleSave}
         onSelectEvent={onSelectEvent}

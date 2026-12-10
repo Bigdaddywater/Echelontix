@@ -31,7 +31,7 @@ import {
   Phone
 } from 'lucide-react';
 import { EventItem, TicketTier, PurchasedTicket, UserProfile } from '../types';
-import { formatNaira, formatUSD, formatDate, getTimeRemaining, isEventPast } from '../utils/formatters';
+import { formatNaira, formatDate, getTimeRemaining, isEventPast } from '../utils/formatters';
 import { ApiError, attendEvent, getEventById, isApiConfigured } from '../services/api';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -41,7 +41,6 @@ import { EventCard } from '../components/cards/EventCard';
 export interface EventDetailsPageProps {
   event: EventItem | null;
   initialTierId?: string;
-  currency: 'NGN' | 'USD';
   currentUser?: UserProfile | null;
   isSaved: boolean;
   onToggleSave: (eventId: string) => void;
@@ -55,7 +54,6 @@ export interface EventDetailsPageProps {
 export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   event,
   initialTierId,
-  currency,
   currentUser,
   isSaved,
   onToggleSave,
@@ -206,8 +204,8 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   const serviceFee = 0; // 0% promotional fee
   const total = subtotal + serviceFee;
 
-  const formattedStartingPrice = currency === 'NGN' ? formatNaira(event.startingPrice) : formatUSD(event.startingPrice);
-  const formattedTotal = currency === 'NGN' ? formatNaira(total) : formatUSD(total);
+  const formattedStartingPrice = formatNaira(event.startingPrice);
+  const formattedTotal = formatNaira(total);
 
   const handleQuickAutofill = () => {
     if (!currentUser) return;
@@ -360,7 +358,7 @@ EMAIL: ${issuedTicket.holderEmail}
 PHONE: ${issuedTicket.holderPhone}
 
 TIER: ${issuedTicket.tierName} (Qty: ${issuedTicket.quantity})
-TOTAL PAID: ${currency === 'NGN' ? formatNaira(issuedTicket.pricePaid) : formatUSD(issuedTicket.pricePaid)}
+TOTAL PAID: ${formatNaira(issuedTicket.pricePaid)}
 PAYMENT: PAYSTACK (0% Processing Fee)
 
 SECURITY INSTRUCTIONS:
@@ -380,22 +378,22 @@ SECURITY INSTRUCTIONS:
   };
 
   return (
-    <div className="pt-24 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="pt-20 sm:pt-24 pb-28 sm:pb-24 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 overflow-x-clip">
       
       {/* Top Header Strip with Navigation & Actions */}
-      <div className="flex items-center justify-between py-4 mb-4">
+      <div className="flex items-center justify-between gap-2 py-3 sm:py-4 mb-3 sm:mb-4">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-xs font-mono font-bold text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono font-bold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-4 h-4 text-[#E5A93C]" />
           <span>BACK TO EXPLORE</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleShare}
-            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white border border-white/10 transition-colors cursor-pointer flex items-center gap-1.5 text-xs"
+            className="px-2.5 py-2 sm:p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white border border-white/10 transition-colors cursor-pointer flex items-center gap-1.5 text-xs"
           >
             {copiedLink ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
             <span>{copiedLink ? 'Link Copied' : 'Share'}</span>
@@ -403,7 +401,7 @@ SECURITY INSTRUCTIONS:
 
           <button
             onClick={() => onToggleSave(event.id)}
-            className={`p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center gap-1.5 text-xs ${
+            className={`px-2.5 py-2 sm:p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center gap-1.5 text-xs ${
               isSaved
                 ? 'bg-[#E5A93C] text-black border-[#E5A93C] font-bold'
                 : 'bg-white/5 hover:bg-white/10 text-white border-white/10'
@@ -416,110 +414,121 @@ SECURITY INSTRUCTIONS:
       </div>
 
       {/* Hero Banner Container */}
-      <div className="relative rounded-3xl overflow-hidden border border-white/12 shadow-2xl h-80 sm:h-120 mb-8">
+      <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/12 shadow-2xl min-h-[320px] sm:min-h-[440px] mb-5 sm:mb-8 flex flex-col justify-end">
         <img
           src={selectedImage}
           alt={event.title}
-          className="w-full h-full object-cover brightness-90"
+          className="absolute inset-0 w-full h-full object-cover brightness-90"
         />
-        <div className="absolute inset-0 bg-linear-to-t from-[#070709] via-[#070709]/40 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-[#070709] via-[#070709]/60 to-transparent" />
 
-        <div className="absolute bottom-6 sm:bottom-10 left-6 sm:left-10 right-6 sm:right-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 mb-3">
+        <div className="relative z-10 p-4 sm:p-8 lg:p-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="max-w-3xl min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
               <Badge variant="gold" size="sm">{event.category}</Badge>
               {event.isVIPExclusive && <Badge variant="vip" size="sm">VIP Exclusive</Badge>}
               {event.isDettyDecember && <Badge variant="neon" size="sm">Detty December</Badge>}
               {event.ageRestriction && <Badge variant="dark" size="sm">{event.ageRestriction}</Badge>}
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-black font-serif text-white tracking-tight leading-tight drop-shadow-lg">
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black font-serif text-white tracking-tight leading-tight drop-shadow-lg break-words">
               {event.title}
             </h1>
-            <p className="text-zinc-300 text-sm sm:text-base mt-2">{event.tagline}</p>
+            <p className="text-zinc-300 text-xs sm:text-base mt-1.5 sm:mt-2 line-clamp-2 sm:line-clamp-none">{event.tagline}</p>
           </div>
 
-          <div className="bg-[#0A0A10]/95 backdrop-blur-md border border-[#E5A93C]/40 px-5 py-3 rounded-2xl text-right shrink-0">
-            <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-mono block">From</span>
-            <span className="text-2xl sm:text-3xl font-black text-[#FDE68A] font-mono">{formattedStartingPrice}</span>
+          <div className="bg-[#0A0A10]/95 backdrop-blur-md border border-[#E5A93C]/40 px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl flex items-center justify-between sm:block sm:text-right shrink-0 gap-3">
+            <div>
+              <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-mono block">From</span>
+              <span className="text-xl sm:text-3xl font-black text-[#FDE68A] font-mono">{formattedStartingPrice}</span>
+            </div>
+            {!eventIsPast && (
+              <button
+                type="button"
+                onClick={() => document.getElementById('ticket-checkout-section')?.scrollIntoView({ behavior: 'smooth' })}
+                className="lg:hidden px-3.5 py-2 rounded-xl bg-linear-to-r from-[#E5A93C] to-[#C27803] text-black font-bold text-xs shadow-md shadow-[#E5A93C]/20 whitespace-nowrap cursor-pointer"
+              >
+                Get Tickets
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       {/* Countdown Timer Strip */}
-      <div className="bg-[#0E0E18] border border-white/10 rounded-2xl p-4 sm:p-5 mb-10 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+      <div className="bg-[#0E0E18] border border-white/10 rounded-2xl p-3.5 sm:p-5 mb-6 sm:mb-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 sm:gap-4 shadow-xl">
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#E5A93C]">
-          <Clock className="w-4 h-4" />
+          <Clock className="w-4 h-4 shrink-0" />
           <span>{eventIsPast ? 'Event Past' : 'EVENT COUNTDOWN:'}</span>
         </div>
 
         {eventIsPast ? (
           <div className="text-sm font-bold text-rose-300">Ticket sales are closed for this event.</div>
         ) : (
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-mono font-bold text-white">
-          <div className="flex items-baseline gap-1 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10">
-            <span className="text-[#FDE68A] text-lg">{countdown.days}</span>
-            <span className="text-[10px] text-zinc-400">DAYS</span>
-          </div>
-          <span>:</span>
-          <div className="flex items-baseline gap-1 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10">
-            <span className="text-[#FDE68A] text-lg">{countdown.hours.toString().padStart(2, '0')}</span>
-            <span className="text-[10px] text-zinc-400">HRS</span>
-          </div>
-          <span>:</span>
-          <div className="flex items-baseline gap-1 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10">
-            <span className="text-[#FDE68A] text-lg">{countdown.minutes.toString().padStart(2, '0')}</span>
-            <span className="text-[10px] text-zinc-400">MINS</span>
-          </div>
-          <span>:</span>
-          <div className="flex items-baseline gap-1 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10">
-            <span className="text-[#FDE68A] text-lg">{countdown.seconds.toString().padStart(2, '0')}</span>
-            <span className="text-[10px] text-zinc-400">SECS</span>
-          </div>
+          <div className="grid grid-cols-4 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5 text-xs sm:text-sm font-mono font-bold text-white">
+            <div className="flex flex-col sm:flex-row sm:items-baseline items-center justify-center sm:gap-1 bg-black/40 px-2 py-2 sm:px-3 sm:py-1.5 rounded-xl border border-white/10 min-w-0">
+              <span className="text-[#FDE68A] text-base sm:text-lg leading-none">{countdown.days}</span>
+              <span className="text-[9px] sm:text-[10px] text-zinc-400 mt-1 sm:mt-0">DAYS</span>
+            </div>
+            <span className="hidden sm:inline">:</span>
+            <div className="flex flex-col sm:flex-row sm:items-baseline items-center justify-center sm:gap-1 bg-black/40 px-2 py-2 sm:px-3 sm:py-1.5 rounded-xl border border-white/10 min-w-0">
+              <span className="text-[#FDE68A] text-base sm:text-lg leading-none">{countdown.hours.toString().padStart(2, '0')}</span>
+              <span className="text-[9px] sm:text-[10px] text-zinc-400 mt-1 sm:mt-0">HRS</span>
+            </div>
+            <span className="hidden sm:inline">:</span>
+            <div className="flex flex-col sm:flex-row sm:items-baseline items-center justify-center sm:gap-1 bg-black/40 px-2 py-2 sm:px-3 sm:py-1.5 rounded-xl border border-white/10 min-w-0">
+              <span className="text-[#FDE68A] text-base sm:text-lg leading-none">{countdown.minutes.toString().padStart(2, '0')}</span>
+              <span className="text-[9px] sm:text-[10px] text-zinc-400 mt-1 sm:mt-0">MINS</span>
+            </div>
+            <span className="hidden sm:inline">:</span>
+            <div className="flex flex-col sm:flex-row sm:items-baseline items-center justify-center sm:gap-1 bg-black/40 px-2 py-2 sm:px-3 sm:py-1.5 rounded-xl border border-white/10 min-w-0">
+              <span className="text-[#FDE68A] text-base sm:text-lg leading-none">{countdown.seconds.toString().padStart(2, '0')}</span>
+              <span className="text-[9px] sm:text-[10px] text-zinc-400 mt-1 sm:mt-0">SECS</span>
+            </div>
           </div>
         )}
 
         <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-          <Users className="w-4 h-4 text-emerald-400" />
+          <Users className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{event.attendeesCount} verified attendees registered</span>
         </div>
       </div>
 
       {/* Main Grid: Left Event Details + Right On-Page Ticket Pass Checkout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
         
         {/* Left Column (7 cols): Details, Map, Gallery, Host */}
-        <div className="lg:col-span-7 space-y-8">
+        <div className="lg:col-span-7 space-y-6 sm:space-y-8 min-w-0">
           
           {/* Quick Date / Venue cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-4 rounded-2xl bg-[#0E0E16] border border-white/8 flex items-start gap-3">
+            <div className="p-4 rounded-2xl bg-[#0E0E16] border border-white/8 flex items-start gap-3 min-w-0">
               <Calendar className="w-5 h-5 text-[#E5A93C] shrink-0 mt-0.5" />
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] uppercase font-mono text-zinc-500 block">Date & Time</span>
-                <p className="text-sm font-bold text-white">{formatDate(event.date)}</p>
-                <p className="text-xs text-zinc-400">{event.time} (Doors: {event.doorsOpen || '08:00 PM'})</p>
+                <p className="text-sm font-bold text-white break-words">{formatDate(event.date)}</p>
+                <p className="text-xs text-zinc-400 break-words">{event.time} (Doors: {event.doorsOpen || '08:00 PM'})</p>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#0E0E16] border border-white/8 flex items-start gap-3">
+            <div className="p-4 rounded-2xl bg-[#0E0E16] border border-white/8 flex items-start gap-3 min-w-0">
               <MapPin className="w-5 h-5 text-[#E5A93C] shrink-0 mt-0.5" />
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] uppercase font-mono text-zinc-500 block">Venue & Location</span>
-                <p className="text-sm font-bold text-white">{event.location.venue}</p>
-                <p className="text-xs text-zinc-400">{event.location.address}</p>
+                <p className="text-sm font-bold text-white break-words">{event.location.venue}</p>
+                <p className="text-xs text-zinc-400 break-words">{event.location.address}</p>
               </div>
             </div>
           </div>
 
           {/* Description & Dress Code */}
           <div>
-            <h3 className="text-xl font-bold text-white font-serif mb-3">About This Experience</h3>
-            <p className="text-sm sm:text-base text-zinc-300 leading-relaxed whitespace-pre-line">
+            <h3 className="text-lg sm:text-xl font-bold text-white font-serif mb-3">About This Experience</h3>
+            <p className="text-sm sm:text-base text-zinc-300 leading-relaxed whitespace-pre-line break-words">
               {event.description}
             </p>
             {event.dressCode && (
-              <div className="mt-4 p-3.5 rounded-xl bg-white/5 border border-white/8 flex items-center gap-2 text-xs text-zinc-300">
+              <div className="mt-4 p-3.5 rounded-xl bg-white/5 border border-white/8 flex flex-wrap items-center gap-2 text-xs text-zinc-300">
                 <span className="font-bold text-[#FDE68A]">Dress Code:</span>
                 <span>{event.dressCode}</span>
               </div>
@@ -528,8 +537,8 @@ SECURITY INSTRUCTIONS:
 
           {/* Venue Google Maps & Turn-by-Turn GPS Directions */}
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xl font-bold text-white font-serif flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-lg sm:text-xl font-bold text-white font-serif flex items-center gap-2">
                 <span>Venue & Location Navigation</span>
               </h3>
               <span className="text-[10px] font-mono uppercase text-[#E5A93C] tracking-widest">
@@ -568,27 +577,27 @@ SECURITY INSTRUCTIONS:
           )}
 
           {/* Host Profile */}
-          <div className="p-5 rounded-2xl bg-[#0E0E16] border border-white/8 flex items-center justify-between">
-            <div className="flex items-center gap-3.5">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#0E0E16] border border-white/8 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <img
                 src={event.organizer.avatar}
                 alt={event.organizer.name}
-                className="w-14 h-14 rounded-full object-cover border-2 border-[#E5A93C]/50"
+                className="w-11 h-11 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-[#E5A93C]/50 shrink-0"
               />
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h4 className="text-base font-bold text-white">{event.organizer.name}</h4>
+                  <h4 className="text-sm sm:text-base font-bold text-white truncate">{event.organizer.name}</h4>
                   {event.organizer.verified && (
-                    <ShieldCheck className="w-4 h-4 text-[#E5A93C]" aria-label="Verified Organizer" />
+                    <ShieldCheck className="w-4 h-4 text-[#E5A93C] shrink-0" aria-label="Verified Organizer" />
                   )}
                 </div>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-zinc-400 truncate">
                   {event.organizer.eventsHosted} Events Hosted • {event.organizer.followersCount.toLocaleString()} Followers
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 bg-black/40 px-3 py-1.5 rounded-xl border border-white/10 text-xs font-mono text-[#FDE68A]">
+            <div className="flex items-center gap-1 bg-black/40 px-2.5 sm:px-3 py-1.5 rounded-xl border border-white/10 text-xs font-mono text-[#FDE68A] shrink-0">
               <Star className="w-4 h-4 fill-[#E5A93C] text-[#E5A93C]" />
               <span className="font-bold">{event.organizer.rating}</span>
             </div>
@@ -597,46 +606,46 @@ SECURITY INSTRUCTIONS:
         </div>
 
         {/* Right Column (5 cols): Integrated On-Page Ticket Checkout System */}
-        <div className="lg:col-span-5" id="ticket-checkout-section">
+        <div className="lg:col-span-5 min-w-0" id="ticket-checkout-section">
           {eventIsPast ? (
-            <div className="sticky top-28 rounded-3xl border border-rose-400/30 bg-[#0E0E18] p-6 text-center shadow-2xl">
+            <div className="lg:sticky lg:top-28 rounded-2xl sm:rounded-3xl border border-rose-400/30 bg-[#0E0E18] p-5 sm:p-6 text-center shadow-2xl">
               <h2 className="text-lg font-bold text-rose-300">Event Past</h2>
               <p className="mt-2 text-sm text-zinc-400">Ticket sales are closed because this event date has passed.</p>
             </div>
           ) : (
-          <div className="sticky top-28 p-6 rounded-3xl bg-[#0E0E18] border border-white/12 shadow-2xl space-y-5">
+          <div className="lg:sticky lg:top-28 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-[#0E0E18] border border-white/12 shadow-2xl space-y-5">
             
             {/* STEP 1: Select Ticket Tier & Quantity */}
             {checkoutStep === 'tier' && (
               <>
-                <div className="flex items-center justify-between pb-3 border-b border-white/8">
-                  <div>
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/8">
+                  <div className="min-w-0">
                     <h3 className="text-base font-bold text-white font-serif">Select Access Pass</h3>
                     <p className="text-[11px] text-zinc-400">Instant encrypted dynamic QR pass delivery</p>
                   </div>
-                  <Badge variant="gold" size="sm">0% Fee</Badge>
+                  <Badge variant="gold" size="sm" className="shrink-0">0% Fee</Badge>
                 </div>
 
                 <div className="space-y-3">
                   {liveEvent.ticketTiers.map((tier) => {
                     const isSelected = selectedTier.id === tier.id;
-                    const priceStr = currency === 'NGN' ? formatNaira(tier.price) : formatUSD(tier.price);
+                    const priceStr = formatNaira(tier.price);
                     return (
                       <div
                         key={tier.id}
                         onClick={() => setSelectedTier(tier)}
-                        className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                        className={`p-3.5 sm:p-4 rounded-2xl border cursor-pointer transition-all ${
                           isSelected
                             ? 'bg-[#181828] border-[#E5A93C] shadow-lg shadow-[#E5A93C]/15 ring-1 ring-[#E5A93C]'
                             : 'bg-[#12121A] border-white/8 hover:border-white/20'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-white">{tier.name}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm font-bold text-white break-words">{tier.name}</span>
                             {tier.isPopular && <Badge variant="gold" size="sm">Popular</Badge>}
                           </div>
-                          <span className="text-base font-mono font-extrabold text-[#FDE68A]">{priceStr}</span>
+                          <span className="text-base font-mono font-extrabold text-[#FDE68A] shrink-0">{priceStr}</span>
                         </div>
 
                         <p className="text-xs text-zinc-400 leading-relaxed mb-2.5">{tier.description}</p>
@@ -754,7 +763,7 @@ SECURITY INSTRUCTIONS:
                         placeholder="e.g. John Doe"
                         value={formData.fullName}
                         onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white text-base sm:text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
                       />
                     </div>
                   </div>
@@ -771,7 +780,7 @@ SECURITY INSTRUCTIONS:
                         placeholder="e.g. yourname@gmail.com"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white text-base sm:text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
                       />
                     </div>
                   </div>
@@ -788,7 +797,7 @@ SECURITY INSTRUCTIONS:
                         placeholder="+234 814 000 0000"
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
+                        className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white text-base sm:text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
                       />
                     </div>
                   </div>
@@ -803,7 +812,7 @@ SECURITY INSTRUCTIONS:
                         placeholder="e.g. UNILAG/2023/SCI/0492"
                         value={formData.campusMatric}
                         onChange={(e) => setFormData({ ...formData, campusMatric: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl bg-black/50 border border-[#E5A93C]/40 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
+                        className="w-full px-3 py-2.5 rounded-xl bg-black/50 border border-[#E5A93C]/40 text-white text-base sm:text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#E5A93C]"
                       />
                     </div>
                   )}
@@ -872,25 +881,25 @@ SECURITY INSTRUCTIONS:
                 </div>
 
                 {/* Digital Encrypted QR Pass Card */}
-                <div className="p-4 rounded-2xl bg-linear-to-b from-[#181828] to-[#0D0D14] border border-[#E5A93C]/40 text-left space-y-3 shadow-2xl relative overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                    <div>
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-linear-to-b from-[#181828] to-[#0D0D14] border border-[#E5A93C]/40 text-left space-y-3 shadow-2xl relative overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="min-w-0">
                       <span className="text-[10px] uppercase font-mono text-zinc-400 block">Pass ID</span>
-                      <span className="text-xs font-mono font-bold text-[#FDE68A]">{issuedTicket.ticketId}</span>
+                      <span className="text-xs font-mono font-bold text-[#FDE68A] break-all">{issuedTicket.ticketId}</span>
                     </div>
-                    <Badge variant="gold" size="sm">{issuedTicket.tierName}</Badge>
+                    <Badge variant="gold" size="sm" className="shrink-0">{issuedTicket.tierName}</Badge>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(issuedTicket.qrCodeValue)}&bgcolor=0E0E16&color=E5A93C`}
                       alt="Encrypted Gate QR"
-                      className="w-20 h-20 rounded-xl bg-black p-1 border border-[#E5A93C]/40 shrink-0"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-black p-1 border border-[#E5A93C]/40 shrink-0"
                     />
                     <div className="space-y-1 text-xs min-w-0">
                       <p className="font-bold text-white truncate">{issuedTicket.holderName}</p>
                       <p className="text-zinc-400 text-[11px] truncate">{issuedTicket.venue}</p>
-                      <p className="text-zinc-400 text-[11px] font-mono">{formatDate(issuedTicket.eventDate)} • {issuedTicket.eventTime}</p>
+                      <p className="text-zinc-400 text-[11px] font-mono break-words">{formatDate(issuedTicket.eventDate)} • {issuedTicket.eventTime}</p>
                       <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400">
                         <Check className="w-3 h-3" /> Gate Scan Active
                       </span>
@@ -916,7 +925,7 @@ SECURITY INSTRUCTIONS:
                       variant="glass"
                       onClick={handleDownloadPass}
                       leftIcon={<Download className="w-3.5 h-3.5" />}
-                      className="text-xs cursor-pointer"
+                      className="text-xs cursor-pointer whitespace-nowrap"
                     >
                       Download Pass
                     </Button>
@@ -926,7 +935,7 @@ SECURITY INSTRUCTIONS:
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-xs font-mono font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-xs font-mono font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Navigation className="w-3.5 h-3.5 text-[#E5A93C]" />
                       <span>GPS Route</span>
@@ -972,8 +981,8 @@ SECURITY INSTRUCTIONS:
 
       {/* Related / More Curated Experiences */}
       {relatedEvents.length > 0 && (
-        <div className="mt-16 pt-10 border-t border-white/10">
-          <div className="flex items-center justify-between mb-6">
+        <div className="mt-12 sm:mt-16 pt-8 sm:pt-10 border-t border-white/10">
+          <div className="flex flex-wrap items-end justify-between gap-2 mb-6">
             <div>
               <span className="text-[10px] sm:text-xs font-mono uppercase text-[#E5A93C] tracking-widest block mb-1">
                 More in {event.category} & {event.location.city}
@@ -984,19 +993,18 @@ SECURITY INSTRUCTIONS:
             </div>
             <button
               onClick={onBack}
-              className="text-xs font-mono text-[#E5A93C] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-mono text-[#E5A93C] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
             >
               <span>View All Events</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
             {relatedEvents.map((relEvent) => (
               <EventCard
                 key={relEvent.id}
                 event={relEvent}
-                currency={currency}
                 isSaved={false}
                 onToggleSave={onToggleSave}
                 onSelectEvent={onSelectRelatedEvent}

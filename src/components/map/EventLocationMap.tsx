@@ -67,20 +67,20 @@ export const EventLocationMap: React.FC<EventLocationMapProps> = ({
     <div className={`rounded-2xl bg-[#0E0E16] border border-white/10 overflow-hidden shadow-xl ${className}`}>
       {/* Map Header Strip */}
       <div className="p-4 bg-[#141420] border-b border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-[#E5A93C]/15 border border-[#E5A93C]/30 flex items-center justify-center text-[#E5A93C] shrink-0">
             <MapPin className="w-4 h-4" />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h4 className="text-sm font-bold text-white font-serif">{event.location.venue}</h4>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h4 className="text-sm font-bold text-white font-serif truncate">{event.location.venue}</h4>
               {event.location.isCampus && (
-                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 shrink-0">
                   Campus Venue
                 </span>
               )}
             </div>
-            <p className="text-xs text-zinc-400 truncate max-w-sm">{event.location.address}, {event.location.city}</p>
+            <p className="text-xs text-zinc-400 truncate max-w-full">{event.location.address}, {event.location.city}</p>
           </div>
         </div>
 

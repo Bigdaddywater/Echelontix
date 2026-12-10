@@ -18,14 +18,12 @@ import {
 import { EventItem } from '../types';
 import { EventCard } from '../components/cards/EventCard';
 import { Button } from '../components/ui/Button';
-import { formatNaira, formatUSD } from '../utils/formatters';
 
 export interface ExplorePageProps {
   events: EventItem[];
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
-  currency: 'NGN' | 'USD';
   savedEventIds: string[];
   searchQuery: string;
   selectedLocation: string;
@@ -45,7 +43,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
   isLoading = false,
   error = null,
   onRetry,
-  currency,
   savedEventIds,
   searchQuery,
   selectedLocation,
@@ -301,7 +298,6 @@ export const ExplorePage: React.FC<ExplorePageProps> = ({
             >
               <EventCard
                 event={event}
-                currency={currency}
                 isSaved={savedEventIds.includes(event.id)}
                 onToggleSave={onToggleSave}
                 onSelectEvent={onSelectEvent}

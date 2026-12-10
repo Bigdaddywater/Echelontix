@@ -26,7 +26,7 @@ import {
   UserCog
 } from 'lucide-react';
 import { EventItem, UserProfile } from '../types';
-import { formatNaira, formatUSD, formatDate } from '../utils/formatters';
+import { formatNaira, formatDate } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
@@ -39,7 +39,6 @@ import { ApiError, isApiConfigured, updateUserProfile } from '../services/api';
 export interface OrganizerDashboardPageProps {
   currentUser: UserProfile | null;
   events: EventItem[];
-  currency: 'NGN' | 'USD';
   dashboardMetrics?: {
     totalRevenue: number;
     totalTickets: number;
@@ -57,7 +56,6 @@ export interface OrganizerDashboardPageProps {
 export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
   currentUser,
   events,
-  currency,
   dashboardMetrics,
   isLoading = false,
   onOpenCreateEvent,
@@ -269,7 +267,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
             <TrendingUp className="w-4 h-4 text-emerald-400" />
           </div>
           <span className="text-2xl sm:text-3xl font-mono font-black text-white block">
-            {currency === 'NGN' ? formatNaira(grossSalesNGN) : formatUSD(grossSalesNGN)}
+            {formatNaira(grossSalesNGN)}
           </span>
           <div className="flex items-center gap-1 text-[11px] text-emerald-400 mt-2 font-mono">
             <span>Across {displayEvents.length} hosted event{displayEvents.length === 1 ? '' : 's'}</span>
@@ -289,7 +287,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
             {activeConcurrentLive} <span className="text-xs text-zinc-400 font-normal">event{activeConcurrentLive === 1 ? '' : 's'}</span>
           </span>
           <div className="flex items-center gap-1 text-[11px] text-zinc-400 mt-2 font-mono">
-            <span>Avg. order: {currency === 'NGN' ? formatNaira(avgOrderValueNGN) : formatUSD(avgOrderValueNGN)}</span>
+            <span>Avg. order: {formatNaira(avgOrderValueNGN)}</span>
           </div>
         </div>
 
@@ -378,7 +376,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
 
       {/* Tab: Live Traffic & Audience Analytics */}
       {activeTab === 'traffic' && activeEvent && (
-        <LiveTrafficAnalytics event={activeEvent} currency={currency} />
+        <LiveTrafficAnalytics event={activeEvent} />
       )}
 
       {/* Tab: Production Calendar */}
@@ -387,7 +385,6 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
           mode="organizer"
           allEvents={events}
           organizerEvents={events}
-          currency={currency}
           onSelectEvent={onSelectEvent}
           onOpenCreateEvent={onOpenCreateEvent}
           onOpenScanner={onOpenScanner}
@@ -472,7 +469,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                       <div>
                         <span className="text-[10px] text-zinc-500 font-mono uppercase block">Sales Gross</span>
                         <span className="text-sm font-mono font-bold text-[#FDE68A]">
-                          {currency === 'NGN' ? formatNaira(eventSales) : formatUSD(eventSales)}
+                          {formatNaira(eventSales)}
                         </span>
                       </div>
 
@@ -528,7 +525,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                   Ticket Tier Performance: {activeEvent.title}
                 </h3>
                 <span className="text-[11px] font-mono text-[#FDE68A]">
-                  Avg. Order: {currency === 'NGN' ? formatNaira(avgOrderValueNGN) : formatUSD(avgOrderValueNGN)}
+                  Avg. Order: {formatNaira(avgOrderValueNGN)}
                 </span>
               </div>
 
@@ -537,7 +534,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                   <div key={tier.id} className="p-4 rounded-xl bg-[#12121D] border border-white/8">
                     <span className="text-xs font-bold text-white block mb-1">{tier.name}</span>
                     <span className="text-base font-mono font-extrabold text-[#FDE68A] block">
-                      {currency === 'NGN' ? formatNaira(tier.price) : formatUSD(tier.price)}
+                      {formatNaira(tier.price)}
                     </span>
                     <p className="text-[11px] text-zinc-400 mt-2 font-mono">
                       {tier.total - tier.available} sold / {tier.total} total
@@ -587,7 +584,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                       </div>
                       <div className="text-right shrink-0">
                         <span className="text-xs font-mono font-bold text-[#FDE68A] block">
-                          {currency === 'NGN' ? formatNaira(sales) : formatUSD(sales)}
+                          {formatNaira(sales)}
                         </span>
                       </div>
                     </div>
@@ -694,7 +691,7 @@ export const OrganizerDashboardPage: React.FC<OrganizerDashboardPageProps> = ({
                           {ev.attendeesCount || 0} / {ev.maxCapacity || 0}
                         </td>
                         <td className="py-3 px-4 font-mono text-zinc-300">
-                          {currency === 'NGN' ? formatNaira(sales) : formatUSD(sales)}
+                          {formatNaira(sales)}
                         </td>
                         <td className="py-3 pl-4 text-right">
                           <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">

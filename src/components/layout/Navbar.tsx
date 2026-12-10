@@ -24,8 +24,6 @@ import { UserProfile } from '../../types';
 export interface NavbarProps {
   activeTab: string;
   onTabChange: (tab: string) => void;
-  currency: 'NGN' | 'USD';
-  onCurrencyToggle: () => void;
   currentUser: UserProfile | null;
   savedCount?: number;
   ticketsCount?: number;
@@ -38,8 +36,6 @@ export interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   onTabChange,
-  currency,
-  onCurrencyToggle,
   currentUser,
   savedCount = 2,
   ticketsCount = 1,
@@ -236,18 +232,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Search className="w-3.5 h-3.5 text-[#E5A93C]" />
               <span className="hidden md:inline text-zinc-400">Search</span>
-            </button>
-
-            {/* Currency Switcher */}
-            <button
-              id="navbar-currency-toggle"
-              onClick={onCurrencyToggle}
-              title="Toggle currency display"
-              aria-label={`Toggle currency display, currently ${currency}`}
-              className="shrink-0 px-1.5 sm:px-2.5 py-1.5 text-xs font-bold font-mono text-zinc-300 bg-white/5 hover:bg-white/10 rounded-xl border border-white/10 transition-colors cursor-pointer"
-            >
-              <span className="sm:hidden">{currency === 'NGN' ? '₦' : '$'}</span>
-              <span className="hidden sm:inline">{currency === 'NGN' ? '🇳🇬 ₦ NGN' : '🇺🇸 $ USD'}</span>
             </button>
 
             {/* Create Event CTA */}

@@ -8,16 +8,14 @@ import {
   Activity,
 } from 'lucide-react';
 import { EventItem } from '../../types';
-import { formatDate, formatNaira, formatUSD } from '../../utils/formatters';
+import { formatDate, formatNaira } from '../../utils/formatters';
 
 interface LiveTrafficAnalyticsProps {
   event: EventItem;
-  currency: 'NGN' | 'USD';
 }
 
 export const LiveTrafficAnalytics: React.FC<LiveTrafficAnalyticsProps> = ({
   event,
-  currency,
 }) => {
   const ticketsSold = event.attendeesCount || 0;
   const maxCapacity = Math.max(1, event.maxCapacity || 100);
@@ -70,7 +68,7 @@ export const LiveTrafficAnalytics: React.FC<LiveTrafficAnalyticsProps> = ({
             <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
           </div>
           <span className="text-xl sm:text-2xl font-mono font-black text-white block">
-            {currency === 'NGN' ? formatNaira(grossRevenue) : formatUSD(grossRevenue)}
+            {formatNaira(grossRevenue)}
           </span>
           <span className="text-[10px] text-zinc-400 font-mono">Backend dashboard total</span>
         </div>
@@ -95,7 +93,7 @@ export const LiveTrafficAnalytics: React.FC<LiveTrafficAnalyticsProps> = ({
             {tierCount}
           </span>
           <span className="text-[10px] text-zinc-400 font-mono">
-            From {currency === 'NGN' ? formatNaira(event.startingPrice) : formatUSD(event.startingPrice)}
+            From {formatNaira(event.startingPrice)}
           </span>
         </div>
 
@@ -129,7 +127,7 @@ export const LiveTrafficAnalytics: React.FC<LiveTrafficAnalyticsProps> = ({
                     <span className="font-bold text-white">{tier.name}</span>
                     <div className="flex items-center gap-3">
                       <span className="font-mono text-[#FDE68A] font-bold">
-                        {currency === 'NGN' ? formatNaira(tier.price) : formatUSD(tier.price)}
+                        {formatNaira(tier.price)}
                       </span>
                       <span className="text-[10px] font-mono text-zinc-400">
                         {tier.available} / {tier.total} available

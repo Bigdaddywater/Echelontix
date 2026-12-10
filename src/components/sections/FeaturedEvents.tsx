@@ -11,7 +11,6 @@ export interface FeaturedEventsProps {
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
-  currency: 'NGN' | 'USD';
   savedEventIds: string[];
   onToggleSave: (eventId: string) => void;
   onSelectEvent: (event: EventItem) => void;
@@ -24,7 +23,6 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
   isLoading = false,
   error = null,
   onRetry,
-  currency,
   savedEventIds,
   onToggleSave,
   onSelectEvent,
@@ -160,7 +158,6 @@ export const FeaturedEvents: React.FC<FeaturedEventsProps> = ({
               >
                 <EventCard
                   event={event}
-                  currency={currency}
                   isSaved={savedEventIds.includes(event.id)}
                   onToggleSave={onToggleSave}
                   onSelectEvent={onSelectEvent}

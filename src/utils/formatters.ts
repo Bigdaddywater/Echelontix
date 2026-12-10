@@ -11,16 +11,6 @@ export function formatNaira(amount: number): string {
   }).format(amount).replace('NGN', '₦');
 }
 
-export function formatUSD(nairaAmount: number, rate = 1550): string {
-  const usd = nairaAmount / rate;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 1,
-  }).format(usd);
-}
-
 export function formatDate(dateString: string): string {
   try {
     const d = new Date(dateString);

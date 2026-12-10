@@ -105,7 +105,6 @@ export default function App() {
     isApiConfigured()
   );
   const [eventsError, setEventsError] = useState<string | null>(null);
-  const [currency, setCurrency] = useState<'NGN' | 'USD'>('NGN');
   const [savedEventIds, setSavedEventIds] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
     const saved = localStorage.getItem('echelontix_saved_events');
@@ -528,8 +527,6 @@ export default function App() {
       <Navbar
         activeTab={currentRoute}
         onTabChange={handleNavigate}
-        currency={currency}
-        onCurrencyToggle={() => setCurrency(currency === 'NGN' ? 'USD' : 'NGN')}
         currentUser={currentUser}
         ticketsCount={purchasedTickets.length}
         savedCount={savedEventIds.length}
@@ -555,7 +552,6 @@ export default function App() {
             isLoading={isLoadingEvents}
             error={eventsError}
             onRetry={refreshAllEvents}
-            currency={currency}
             savedEventIds={savedEventIds}
             searchQuery={searchQuery}
             selectedLocation={selectedLocation}
@@ -586,7 +582,6 @@ export default function App() {
             isLoading={isLoadingEvents}
             error={eventsError}
             onRetry={refreshAllEvents}
-            currency={currency}
             savedEventIds={savedEventIds}
             searchQuery={searchQuery}
             selectedLocation={selectedLocation}
@@ -606,7 +601,6 @@ export default function App() {
           <EventDetailsPage
             event={selectedEvent}
             initialTierId={selectedTierId}
-            currency={currency}
             currentUser={currentUser}
             isSaved={selectedEvent ? savedEventIds.includes(selectedEvent.id) : false}
             onToggleSave={handleToggleSave}
@@ -699,7 +693,6 @@ export default function App() {
             <OrganizerDashboardPage
               currentUser={currentUser}
               events={organizerEvents}
-              currency={currency}
               dashboardMetrics={creatorDashboard}
               isLoading={isLoadingOrganizer}
               onOpenCreateEvent={() => handleNavigate('create-event')}
@@ -728,7 +721,6 @@ export default function App() {
               purchasedTickets={purchasedTickets}
               savedEvents={savedEventsList}
               allEvents={events}
-              currency={currency}
               onSelectEvent={handleSelectEvent}
               onQuickBuy={handleQuickBuy}
               onToggleSave={handleToggleSave}

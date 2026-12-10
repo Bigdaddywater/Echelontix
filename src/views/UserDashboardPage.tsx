@@ -20,7 +20,7 @@ import {
   Copy
 } from 'lucide-react';
 import { EventItem, PurchasedTicket, UserProfile } from '../types';
-import { formatNaira, formatUSD, formatDate } from '../utils/formatters';
+import { formatNaira, formatDate } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
@@ -52,7 +52,6 @@ export interface UserDashboardPageProps {
   purchasedTickets: PurchasedTicket[];
   savedEvents: EventItem[];
   allEvents?: EventItem[];
-  currency: 'NGN' | 'USD';
   onSelectEvent: (event: EventItem) => void;
   onQuickBuy: (event: EventItem) => void;
   onToggleSave: (id: string) => void;
@@ -65,7 +64,6 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
   purchasedTickets,
   savedEvents,
   allEvents = [],
-  currency,
   onSelectEvent,
   onQuickBuy,
   onToggleSave,
@@ -112,7 +110,7 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
       `EMAIL: ${ticket.holderEmail}`,
       `PHONE: ${ticket.holderPhone}`,
       `TIER: ${ticket.tierName} (Qty: ${ticket.quantity})`,
-      `TOTAL PAID: ${currency === 'NGN' ? formatNaira(ticket.pricePaid) : formatUSD(ticket.pricePaid)}`,
+      `TOTAL PAID: ${formatNaira(ticket.pricePaid)}`,
       '========================================',
     ].join('\n');
 
@@ -493,7 +491,6 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
           allEvents={allEvents}
           userTickets={purchasedTickets}
           savedEvents={savedEvents}
-          currency={currency}
           onSelectEvent={onSelectEvent}
           onOpenScanner={onOpenScanner}
         />
@@ -516,7 +513,6 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
                 <EventCard
                   key={ev.id}
                   event={ev}
-                  currency={currency}
                   isSaved={true}
                   onToggleSave={onToggleSave}
                   onSelectEvent={onSelectEvent}
@@ -550,7 +546,7 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
 
                   <div className="text-right flex items-center gap-3">
                     <span className="text-base font-mono font-bold text-white">
-                      {currency === 'NGN' ? formatNaira(rc.pricePaid) : formatUSD(rc.pricePaid)}
+                      {formatNaira(rc.pricePaid)}
                     </span>
                   </div>
                 </div>
@@ -583,7 +579,6 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
               <EventCard
                 key={ev.id}
                 event={ev}
-                currency={currency}
                 isSaved={savedEvents.some((s) => s.id === ev.id)}
                 onToggleSave={onToggleSave}
                 onSelectEvent={onSelectEvent}

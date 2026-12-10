@@ -27,12 +27,11 @@ import {
   QrCode
 } from 'lucide-react';
 import { EventItem, UserProfile } from '../types';
-import { formatNaira, formatUSD, formatDate } from '../utils/formatters';
+import { formatNaira, formatDate } from '../utils/formatters';
 import { Button } from '../components/ui/Button';
 
 export interface AdminDashboardPageProps {
   events: EventItem[];
-  currency: 'NGN' | 'USD';
   currentUser?: UserProfile | null;
   onApproveEvent?: (id: string) => void;
   onAuthenticateAdmin?: (user: UserProfile) => void;
@@ -41,7 +40,6 @@ export interface AdminDashboardPageProps {
 
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   events,
-  currency,
   currentUser,
   onApproveEvent,
   onAuthenticateAdmin,
@@ -396,7 +394,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         <div className="p-5 rounded-2xl bg-[#0E0E16] border border-white/10">
           <span className="text-xs text-zinc-400 font-mono block mb-1">TOTAL PLATFORM GMV</span>
           <span className="text-2xl font-black font-mono text-[#FDE68A]">
-            {currency === 'NGN' ? '₦1,450,800,000' : '$1,036,000'}
+            ₦1,450,800,000
           </span>
           <span className="text-[11px] text-emerald-400 font-mono block mt-2">↑ 41.2% this quarter</span>
         </div>
@@ -644,7 +642,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     Host: <span className="text-zinc-200">{appr.organizer}</span> • {formatDate(appr.date)}
                   </p>
                   <p className="text-[11px] text-zinc-500 font-mono mt-1">
-                    📍 {appr.venue} • Est. Gross: {currency === 'NGN' ? formatNaira(appr.estRevenue) : formatUSD(appr.estRevenue)}
+                    📍 {appr.venue} • Est. Gross: {formatNaira(appr.estRevenue)}
                   </p>
                 </div>
 
@@ -694,7 +692,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   </div>
                 </div>
                 <span className="text-sm font-mono font-bold text-[#FDE68A]">
-                  {currency === 'NGN' ? formatNaira(c.revenue) : formatUSD(c.revenue)}
+                  {formatNaira(c.revenue)}
                 </span>
               </div>
             ))}

@@ -19,7 +19,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { EventItem, TicketTier } from '../../types';
-import { formatNaira, formatUSD, formatDate, getTimeRemaining } from '../../utils/formatters';
+import { formatNaira, formatDate, getTimeRemaining } from '../../utils/formatters';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { EventLocationMap } from '../map/EventLocationMap';
@@ -28,7 +28,6 @@ export interface EventDetailsModalProps {
   event: EventItem | null;
   isOpen: boolean;
   onClose: () => void;
-  currency: 'NGN' | 'USD';
   isSaved: boolean;
   onToggleSave: (eventId: string) => void;
   onBuyTickets: (event: EventItem, tierId?: string) => void;
@@ -40,7 +39,6 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
   event,
   isOpen,
   onClose,
-  currency,
   isSaved,
   onToggleSave,
   onBuyTickets,
@@ -77,7 +75,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const formattedStartingPrice = currency === 'NGN' ? formatNaira(event.startingPrice) : formatUSD(event.startingPrice);
+  const formattedStartingPrice = formatNaira(event.startingPrice);
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/90 backdrop-blur-xl custom-scrollbar flex items-center justify-center p-0 sm:p-4 md:p-6">
@@ -314,7 +312,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
               <div className="space-y-3">
                 {event.ticketTiers.map((tier) => {
                   const isSelected = selectedTier.id === tier.id;
-                  const priceStr = currency === 'NGN' ? formatNaira(tier.price) : formatUSD(tier.price);
+                  const priceStr = formatNaira(tier.price);
                   return (
                     <div
                       key={tier.id}
@@ -364,7 +362,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                   rightIcon={<ArrowRight className="w-5 h-5" />}
                   className="w-full text-base font-bold shadow-xl shadow-[#E5A93C]/25"
                 >
-                  Buy {selectedTier.name} ({currency === 'NGN' ? formatNaira(selectedTier.price) : formatUSD(selectedTier.price)})
+                  Buy {selectedTier.name} ({formatNaira(selectedTier.price)})
                 </Button>
                 <div className="mt-2 text-center text-[10px] text-zinc-500 font-mono">
                   🔒 Instant encrypted delivery to SMS, WhatsApp & Apple Wallet
@@ -399,7 +397,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                     </h4>
                     <p className="text-[11px] text-zinc-400 truncate">📍 {rel.location.city}</p>
                     <p className="text-xs font-mono font-bold text-[#E5A93C] mt-0.5">
-                      {currency === 'NGN' ? formatNaira(rel.startingPrice) : formatUSD(rel.startingPrice)}
+                      {formatNaira(rel.startingPrice)}
                     </p>
                   </div>
                 </div>

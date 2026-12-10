@@ -19,7 +19,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { EventItem, PurchasedTicket } from '../../types';
-import { formatDate, formatNaira, formatUSD } from '../../utils/formatters';
+import { formatDate } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
@@ -29,7 +29,6 @@ export interface EventCalendarViewProps {
   userTickets?: PurchasedTicket[];
   savedEvents?: EventItem[];
   organizerEvents?: EventItem[];
-  currency?: 'NGN' | 'USD';
   onSelectEvent?: (event: EventItem) => void;
   onOpenCreateEvent?: () => void;
   onOpenScanner?: () => void;
@@ -41,7 +40,6 @@ export const EventCalendarView: React.FC<EventCalendarViewProps> = ({
   userTickets = [],
   savedEvents = [],
   organizerEvents = [],
-  currency = 'NGN',
   onSelectEvent,
   onOpenCreateEvent,
   onOpenScanner,

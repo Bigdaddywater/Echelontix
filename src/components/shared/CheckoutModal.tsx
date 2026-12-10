@@ -23,7 +23,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { EventItem, TicketTier, PurchasedTicket } from '../../types';
-import { formatNaira, formatUSD, formatDate } from '../../utils/formatters';
+import { formatNaira, formatDate } from '../../utils/formatters';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -34,7 +34,6 @@ export interface CheckoutModalProps {
   onClose: () => void;
   event: EventItem | null;
   selectedTierId?: string;
-  currency: 'NGN' | 'USD';
   onTicketPurchased: (ticket: PurchasedTicket, optionalAccountCreated?: { name: string; email: string; phone: string }) => void;
   onViewMyTickets: () => void;
 }
@@ -44,7 +43,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onClose,
   event,
   selectedTierId,
-  currency,
   onTicketPurchased,
   onViewMyTickets,
 }) => {
@@ -85,7 +83,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const serviceFee = 0; // 0% fee promotion
   const total = subtotal + serviceFee;
 
-  const formattedTotal = currency === 'NGN' ? formatNaira(total) : formatUSD(total);
+  const formattedTotal = formatNaira(total);
 
   const handlePay = () => {
     setIsProcessing(true);
@@ -177,7 +175,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {event.ticketTiers.map((tier) => {
                 const isSelected = selectedTier.id === tier.id;
-                const formattedPrice = currency === 'NGN' ? formatNaira(tier.price) : formatUSD(tier.price);
+                const formattedPrice = formatNaira(tier.price);
                 return (
                   <div
                     key={tier.id}
@@ -372,7 +370,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               {[
                 { id: 'paystack', name: 'Paystack', desc: 'Card, USSD, Bank Transfer, Apple Pay', tag: 'Fastest ⚡' },
-                { id: 'flutterwave', name: 'Flutterwave', desc: 'OPay, Barter, Kuda, Cards', tag: 'Multi-Currency' },
+                { id: 'flutterwave', name: 'Flutterwave', desc: 'OPay, Barter, Kuda, Cards', tag: 'Naira Payments' },
                 { id: 'card', name: 'Mastercard / Visa / Verve', desc: 'Direct 3D-Secure 2.0', tag: 'Instant' },
                 { id: 'transfer', name: 'Instant Bank Transfer', desc: 'Direct Dynamic Account', tag: 'Auto-verify' },
               ].map((provider) => (

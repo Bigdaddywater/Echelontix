@@ -2,13 +2,12 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { MapPin, Star, Heart, Ticket, Users, ShieldCheck, Sparkles } from 'lucide-react';
 import { EventItem } from '../../types';
-import { formatNaira, formatUSD, formatShortDate, isEventPast } from '../../utils/formatters';
+import { formatNaira, formatShortDate, isEventPast } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
 export interface EventCardProps {
   event: EventItem;
-  currency: 'NGN' | 'USD';
   isSaved: boolean;
   onToggleSave: (eventId: string) => void;
   onSelectEvent: (event: EventItem) => void;
@@ -17,7 +16,6 @@ export interface EventCardProps {
 
 export const EventCard: React.FC<EventCardProps> = ({
   event,
-  currency,
   isSaved,
   onToggleSave,
   onSelectEvent,
@@ -25,7 +23,7 @@ export const EventCard: React.FC<EventCardProps> = ({
 }) => {
   const shortDate = formatShortDate(event.date);
   const isPast = isEventPast(event.date);
-  const formattedPrice = currency === 'NGN' ? formatNaira(event.startingPrice) : formatUSD(event.startingPrice);
+  const formattedPrice = formatNaira(event.startingPrice);
   const capacityPercent = Math.min(100, Math.round((event.attendeesCount / event.maxCapacity) * 100));
 
   return (
