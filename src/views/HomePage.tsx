@@ -65,6 +65,11 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const handleHostClick = onStartSellingClick || onOpenCreateEvent;
   const upcomingEvents = events.filter((event) => !isEventPast(event.date));
+  const christmasGrottoEvent = events.find(
+    (ev) =>
+      ev.title.toLowerCase().includes('christmas grotto') ||
+      ev.slug.toLowerCase().includes('christmas-grotto')
+  );
 
   return (
     <div className="w-full">
@@ -72,10 +77,12 @@ export const HomePage: React.FC<HomePageProps> = ({
       <HeroSection
         liveEventCount={upcomingEvents.length}
         featuredEventTitle={upcomingEvents[0]?.title}
+        featuredPillText="THE CHRISTMAS GROTTO | DECEMBER 2026"
+        canOpenFeaturedEvent={Boolean(christmasGrottoEvent)}
         onExploreClick={() => onNavigate('explore')}
         onOrganizerClick={isOrganizer ? handleHostClick : onOpenOrganizerSignUp}
         onOpenFeaturedEvent={() => {
-          if (upcomingEvents[0]) onSelectEvent(upcomingEvents[0]);
+          if (christmasGrottoEvent) onSelectEvent(christmasGrottoEvent);
         }}
       />
 

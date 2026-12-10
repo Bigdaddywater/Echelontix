@@ -7,24 +7,21 @@ import { Badge } from '../ui/Badge';
 export interface HeroSectionProps {
   liveEventCount?: number;
   featuredEventTitle?: string;
+  featuredPillText?: string;
+  canOpenFeaturedEvent?: boolean;
   onExploreClick: () => void;
   onOrganizerClick: () => void;
   onOpenFeaturedEvent: () => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
-  liveEventCount = 0,
-  featuredEventTitle,
+  featuredPillText = 'THE CHRISTMAS GROTTO | DECEMBER 2026',
+  canOpenFeaturedEvent = false,
   onExploreClick,
   onOrganizerClick,
   onOpenFeaturedEvent,
 }) => {
-  const pillText =
-    liveEventCount > 0
-      ? featuredEventTitle
-        ? `${liveEventCount} Live Events • ${featuredEventTitle}`
-        : `${liveEventCount} Live Events Available Now`
-      : 'Live Events & Instant Digital Passes';
+  const pillText = featuredPillText;
   return (
     <section className="relative min-h-[90vh] lg:min-h-screen flex items-center justify-center pt-24 pb-16 overflow-hidden bg-[#070709]">
       
@@ -48,15 +45,29 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           initial={{ opacity: 0, y: -15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="mb-6"
+          className="mb-6 max-w-full"
         >
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-[#E5A93C]/40 backdrop-blur-md shadow-lg shadow-[#E5A93C]/10">
-            <span className="w-2 h-2 rounded-full bg-[#E5A93C] animate-ping" />
-            <span className="text-xs sm:text-sm font-semibold tracking-wide text-zinc-200 max-w-[260px] sm:max-w-md truncate">
-              {pillText}
-            </span>
-            <Sparkles className="w-3.5 h-3.5 text-[#E5A93C]" />
-          </div>
+          {canOpenFeaturedEvent ? (
+            <button
+              type="button"
+              onClick={onOpenFeaturedEvent}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-[#E5A93C]/40 hover:border-[#E5A93C] hover:bg-[#E5A93C]/10 backdrop-blur-md shadow-lg shadow-[#E5A93C]/10 transition-all cursor-pointer max-w-full"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#E5A93C] animate-ping shrink-0" />
+              <span className="text-[11px] sm:text-sm font-semibold tracking-wide text-zinc-200 text-center">
+                {pillText}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-[#E5A93C]/40 backdrop-blur-md shadow-lg shadow-[#E5A93C]/10 max-w-full">
+              <span className="w-2 h-2 rounded-full bg-[#E5A93C] animate-ping shrink-0" />
+              <span className="text-[11px] sm:text-sm font-semibold tracking-wide text-zinc-200 text-center">
+                {pillText}
+              </span>
+              <Sparkles className="w-3.5 h-3.5 text-[#E5A93C] shrink-0" />
+            </div>
+          )}
         </motion.div>
 
         {/* Massive Apple-Style Headline */}

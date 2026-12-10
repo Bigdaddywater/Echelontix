@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { EventItem, TicketTier } from '../../types';
 import { formatNaira, formatDate, getTimeRemaining } from '../../utils/formatters';
+import { copyTextToClipboard, getEventShareUrl } from '../../utils/eventLinks';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { EventLocationMap } from '../map/EventLocationMap';
@@ -69,10 +70,13 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     .filter((e) => e.id !== event.id && (e.category === event.category || e.location.city === event.location.city))
     .slice(0, 3);
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+  const handleShare = async () => {
+    const shareUrl = getEventShareUrl(event);
+    const copied = await copyTextToClipboard(shareUrl);
+    if (copied) {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
   };
 
   const formattedStartingPrice = formatNaira(event.startingPrice);

@@ -33,6 +33,7 @@ import {
 import { EventItem, TicketTier, PurchasedTicket, UserProfile } from '../types';
 import { formatNaira, formatDate, getTimeRemaining, isEventPast } from '../utils/formatters';
 import { ApiError, attendEvent, getEventById, isApiConfigured } from '../services/api';
+import { copyTextToClipboard, getEventShareUrl } from '../utils/eventLinks';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EventLocationMap } from '../components/map/EventLocationMap';
@@ -41,12 +42,14 @@ import { EventCard } from '../components/cards/EventCard';
 export interface EventDetailsPageProps {
   event: EventItem | null;
   initialTierId?: string;
+  isLoading?: boolean;
   currentUser?: UserProfile | null;
   isSaved: boolean;
   onToggleSave: (eventId: string) => void;
   onTicketPurchased: (tickets: PurchasedTicket | PurchasedTicket[]) => void;
   onViewMyTickets: () => void;
   onSelectRelatedEvent: (event: EventItem) => void;
+  onLinkCopied?: () => void;
   onBack: () => void;
   allEvents: EventItem[];
 }
@@ -54,12 +57,14 @@ export interface EventDetailsPageProps {
 export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   event,
   initialTierId,
+  isLoading = false,
   currentUser,
   isSaved,
   onToggleSave,
   onTicketPurchased,
   onViewMyTickets,
   onSelectRelatedEvent,
+  onLinkCopied,
   onBack,
   allEvents,
 }) => {
@@ -175,9 +180,18 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
     return () => clearInterval(timer);
   }, [liveEvent?.date, event?.date]);
 
+  if (isLoading && !event) {
+    return (
+      <div className="pt-32 pb-24 text-center px-4">
+        <div className="w-8 h-8 border-2 border-[#E5A93C] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+        <p className="text-xs font-mono uppercase tracking-widest text-zinc-400">Loading event details...</p>
+      </div>
+    );
+  }
+
   if (!event || !liveEvent || !selectedTier) {
     return (
-      <div className="pt-32 pb-24 text-center">
+      <div className="pt-32 pb-24 text-center px-4">
         <h2 className="text-xl font-bold text-white">Event not found</h2>
         <Button size="md" variant="gold" onClick={onBack} className="mt-4">
           Back to Explore
@@ -192,11 +206,30 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
     .filter((e) => e.id !== event.id && !isEventPast(e.date) && (e.category === event.category || e.location.city === event.location.city))
     .slice(0, 3);
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
+  const handleShare = async () => {
+    const shareUrl = getEventShareUrl(liveEvent);
+    const copied = await copyTextToClipboard(shareUrl);
+    if (copied) {
       setCopiedLink(true);
+      onLinkCopied?.();
       setTimeout(() => setCopiedLink(false), 2000);
+    }
+
+    const isMobilePointer =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+
+    if (isMobilePointer && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: liveEvent.title,
+          text: liveEvent.tagline,
+          url: shareUrl,
+        });
+      } catch {
+        // Ignore user cancel or share sheet dismissal
+      }
     }
   };
 

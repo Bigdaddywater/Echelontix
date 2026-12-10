@@ -11,9 +11,16 @@ import {
   getCreatorDashboard,
   getCreatorEvents,
   getCurrentProfile,
+  getEventById,
   isApiConfigured,
   updateEventWithTables,
 } from './services/api';
+import {
+  extractEventIdFromSlug,
+  extractEventIdentifierFromLocation,
+  findEventByIdentifier,
+  getEventPath,
+} from './utils/eventLinks';
 
 // Layout Components
 import { Navbar } from './components/layout/Navbar';
@@ -85,13 +92,32 @@ const ROUTE_TO_PATH: Record<AppRoute, string> = {
 
 function getInitialRouteFromPath(): AppRoute {
   if (typeof window === 'undefined') return 'home';
+  const eventIdentifier = extractEventIdentifierFromLocation(
+    window.location.pathname,
+    window.location.search
+  );
+  if (eventIdentifier) return 'event-details';
   const normalized = window.location.pathname.replace(/\/+$/, '') || '/';
   return PATH_TO_ROUTE[normalized] || 'home';
+}
+
+function getInitialEventIdentifier(): string | null {
+  if (typeof window === 'undefined') return null;
+  return extractEventIdentifierFromLocation(
+    window.location.pathname,
+    window.location.search
+  );
 }
 
 export default function App() {
   // Navigation Route State
   const [currentRoute, setCurrentRoute] = useState<AppRoute>(getInitialRouteFromPath);
+  const [urlEventIdentifier, setUrlEventIdentifier] = useState<string | null>(
+    getInitialEventIdentifier
+  );
+  const [isLoadingSelectedEvent, setIsLoadingSelectedEvent] = useState<boolean>(() =>
+    Boolean(getInitialEventIdentifier()) && isApiConfigured()
+  );
   const [postLoginRoute, setPostLoginRoute] = useState<AppRoute | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() =>
     isApiConfigured() && Boolean(getAuthToken())
@@ -137,9 +163,13 @@ export default function App() {
   });
 
   // Active Selected Event for Details Page
-  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(() =>
-    isApiConfigured() ? null : SAMPLE_EVENTS[0]
-  );
+  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(() => {
+    const initialIdentifier = getInitialEventIdentifier();
+    if (!isApiConfigured()) {
+      return findEventByIdentifier(SAMPLE_EVENTS, initialIdentifier) || SAMPLE_EVENTS[0];
+    }
+    return null;
+  });
 
   // Tickets stored in state + browser storage for guest accessibility
   const [purchasedTickets, setPurchasedTickets] = useState<PurchasedTicket[]>(() => {
@@ -168,11 +198,24 @@ export default function App() {
     try {
       const liveEvents = await getAllEvents();
       setEvents(liveEvents);
-      setSelectedEvent((prev) =>
-        prev && liveEvents.some((ev) => ev.id === prev.id)
+      setSelectedEvent((prev) => {
+        const currentIdentifier =
+          typeof window !== 'undefined'
+            ? extractEventIdentifierFromLocation(
+                window.location.pathname,
+                window.location.search
+              )
+            : null;
+        if (currentIdentifier) {
+          const matchedFromUrl = findEventByIdentifier(liveEvents, currentIdentifier);
+          if (matchedFromUrl) return matchedFromUrl;
+          if (prev) return prev;
+          return null;
+        }
+        return prev && liveEvents.some((ev) => ev.id === prev.id)
           ? prev
-          : liveEvents[0] || null
-      );
+          : liveEvents[0] || null;
+      });
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -238,6 +281,48 @@ export default function App() {
     }
   }, [currentUser, currentRoute, refreshCreatorData]);
 
+  // Resolve direct per-event URL (/events/:slug) from loaded events or backend API
+  useEffect(() => {
+    if (currentRoute !== 'event-details' || !urlEventIdentifier) return;
+
+    const matched = findEventByIdentifier(events, urlEventIdentifier);
+    if (matched) {
+      setSelectedEvent(matched);
+      setIsLoadingSelectedEvent(false);
+      return;
+    }
+
+    if (!isApiConfigured()) {
+      setSelectedEvent(null);
+      setIsLoadingSelectedEvent(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingSelectedEvent(true);
+    const idToFetch = extractEventIdFromSlug(urlEventIdentifier);
+
+    getEventById(idToFetch)
+      .then((fetchedEvent) => {
+        if (!cancelled) {
+          setSelectedEvent(fetchedEvent);
+          setIsLoadingSelectedEvent(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          if (!isLoadingEvents) {
+            setSelectedEvent(null);
+          }
+          setIsLoadingSelectedEvent(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentRoute, urlEventIdentifier, events, isLoadingEvents]);
+
   // Save tickets & saved events to local storage on update
   useEffect(() => {
     localStorage.setItem('echelontix_passes', JSON.stringify(purchasedTickets));
@@ -259,21 +344,46 @@ export default function App() {
   // Sync browser URL pathname with SPA route & support browser Back/Forward
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (currentRoute === 'event-details') {
+      if (!selectedEvent && urlEventIdentifier) return;
+      const targetPath = selectedEvent
+        ? getEventPath(selectedEvent)
+        : ROUTE_TO_PATH['event-details'];
+      const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (currentPath !== targetPath) {
+        window.history.pushState(
+          { route: currentRoute, eventIdentifier: selectedEvent?.slug || selectedEvent?.id },
+          '',
+          targetPath
+        );
+      }
+      return;
+    }
+
     const targetPath = ROUTE_TO_PATH[currentRoute] || '/';
     const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
     if (currentPath !== targetPath) {
       window.history.pushState({ route: currentRoute }, '', targetPath);
     }
-  }, [currentRoute]);
+  }, [currentRoute, selectedEvent?.id, selectedEvent?.slug, urlEventIdentifier]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onPopState = () => {
+      const nextIdentifier = extractEventIdentifierFromLocation(
+        window.location.pathname,
+        window.location.search
+      );
+      setUrlEventIdentifier(nextIdentifier);
+      if (nextIdentifier) {
+        const matched = findEventByIdentifier(events, nextIdentifier);
+        if (matched) setSelectedEvent(matched);
+      }
       setCurrentRoute(getInitialRouteFromPath());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [events]);
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -419,6 +529,8 @@ export default function App() {
 
   const handleSelectEvent = (event: EventItem, tierId?: string) => {
     setSelectedEvent(event);
+    setUrlEventIdentifier(event.slug || event.id);
+    setIsLoadingSelectedEvent(false);
     setSelectedTierId(tierId);
     setCurrentRoute('event-details');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -601,12 +713,14 @@ export default function App() {
           <EventDetailsPage
             event={selectedEvent}
             initialTierId={selectedTierId}
+            isLoading={isLoadingSelectedEvent || (isLoadingEvents && !selectedEvent)}
             currentUser={currentUser}
             isSaved={selectedEvent ? savedEventIds.includes(selectedEvent.id) : false}
             onToggleSave={handleToggleSave}
             onTicketPurchased={handleTicketPurchased}
             onViewMyTickets={() => handleNavigate('my-tickets')}
             onSelectRelatedEvent={(relEvent) => handleSelectEvent(relEvent)}
+            onLinkCopied={() => showToast('Event link copied to clipboard! 🔗')}
             onBack={() => handleNavigate('explore')}
             allEvents={events}
           />
