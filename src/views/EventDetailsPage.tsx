@@ -38,6 +38,8 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EventLocationMap } from '../components/map/EventLocationMap';
 import { EventCard } from '../components/cards/EventCard';
+import { DigitalTicketPass } from '../components/shared/DigitalTicketPass';
+import { downloadTicketPassPdf } from '../utils/ticketPassExport';
 
 export interface EventDetailsPageProps {
   event: EventItem | null;
@@ -85,6 +87,7 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [issuedTicket, setIssuedTicket] = useState<PurchasedTicket | null>(null);
   const [issuedTicketsCount, setIssuedTicketsCount] = useState(1);
+  const [isDownloadingPass, setIsDownloadingPass] = useState(false);
 
   const [formData, setFormData] = useState({
     fullName: currentUser?.name || '',
@@ -371,43 +374,18 @@ export const EventDetailsPage: React.FC<EventDetailsPageProps> = ({
     void finalizeAttendEvent();
   };
 
-  const handleDownloadPass = () => {
-    if (!issuedTicket) return;
-    const passText = `
-========================================
-ECHELON TIX - OFFICIAL DIGITAL ACCESS PASS
-========================================
-PASS ID: ${issuedTicket.ticketId}
-ORDER ID: ${issuedTicket.orderId}
-STATUS: CONFIRMED / VALID
-
-EVENT: ${issuedTicket.eventTitle}
-DATE: ${formatDate(issuedTicket.eventDate)}
-TIME: ${issuedTicket.eventTime}
-VENUE: ${issuedTicket.venue}, ${issuedTicket.city}
-
-HOLDER: ${issuedTicket.holderName}
-EMAIL: ${issuedTicket.holderEmail}
-PHONE: ${issuedTicket.holderPhone}
-
-TIER: ${issuedTicket.tierName} (Qty: ${issuedTicket.quantity})
-TOTAL PAID: ${formatNaira(issuedTicket.pricePaid)}
-PAYMENT: PAYSTACK (0% Processing Fee)
-
-SECURITY INSTRUCTIONS:
-- Present dynamic QR at turnstile Gate 01/02
-- Keep screen brightness above 80%
-- Screenshot passes are validated with anti-screenshot checksum
-========================================
-    `.trim();
-
-    const blob = new Blob([passText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `EchelonPass-${issuedTicket.ticketId}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const handleDownloadPass = async () => {
+    if (!issuedTicket || isDownloadingPass) return;
+    setIsDownloadingPass(true);
+    try {
+      const tierPrices = liveEvent?.ticketTiers?.map((t) => t.price);
+      await downloadTicketPassPdf(issuedTicket, tierPrices);
+    } catch (err) {
+      console.error('Failed to export ticket PDF:', err);
+      setCheckoutError('Could not generate ticket PDF. Please try again.');
+    } finally {
+      setIsDownloadingPass(false);
+    }
   };
 
   return (
@@ -913,32 +891,11 @@ SECURITY INSTRUCTIONS:
                   </p>
                 </div>
 
-                {/* Digital Encrypted QR Pass Card */}
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-linear-to-b from-[#181828] to-[#0D0D14] border border-[#E5A93C]/40 text-left space-y-3 shadow-2xl relative overflow-hidden">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-                    <div className="min-w-0">
-                      <span className="text-[10px] uppercase font-mono text-zinc-400 block">Pass ID</span>
-                      <span className="text-xs font-mono font-bold text-[#FDE68A] break-all">{issuedTicket.ticketId}</span>
-                    </div>
-                    <Badge variant="gold" size="sm" className="shrink-0">{issuedTicket.tierName}</Badge>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(issuedTicket.qrCodeValue)}`}
-                      alt="Encrypted Gate QR"
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-white p-1.5 border border-[#E5A93C]/40 shrink-0"
-                    />
-                    <div className="space-y-1 text-xs min-w-0">
-                      <p className="font-bold text-white truncate">{issuedTicket.holderName}</p>
-                      <p className="text-zinc-400 text-[11px] truncate">{issuedTicket.venue}</p>
-                      <p className="text-zinc-400 text-[11px] font-mono break-words">{formatDate(issuedTicket.eventDate)} • {issuedTicket.eventTime}</p>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400">
-                        <Check className="w-3 h-3" /> Gate Scan Active
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                {/* Luxury Dynamic Tier Digital Access Pass */}
+                <DigitalTicketPass
+                  ticket={issuedTicket}
+                  allTierPrices={liveEvent.ticketTiers.map((t) => t.price)}
+                />
 
                 {/* Quick Pass Actions */}
                 <div className="space-y-2 pt-2">
@@ -956,11 +913,12 @@ SECURITY INSTRUCTIONS:
                     <Button
                       size="sm"
                       variant="glass"
-                      onClick={handleDownloadPass}
+                      onClick={() => void handleDownloadPass()}
+                      isLoading={isDownloadingPass}
                       leftIcon={<Download className="w-3.5 h-3.5" />}
                       className="text-xs cursor-pointer whitespace-nowrap"
                     >
-                      Download Pass
+                      {isDownloadingPass ? 'Exporting PDF...' : 'Download Pass (PDF)'}
                     </Button>
                     <a
                       href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(

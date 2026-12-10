@@ -27,6 +27,8 @@ import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { EventCard } from '../components/cards/EventCard';
 import { EventCalendarView } from '../components/calendar/EventCalendarView';
+import { DigitalTicketPass } from '../components/shared/DigitalTicketPass';
+import { downloadTicketPassPdf } from '../utils/ticketPassExport';
 import {
   ApiError,
   addUserInterests,
@@ -91,38 +93,21 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [copiedToken, setCopiedToken] = useState(false);
+  const [isDownloadingPass, setIsDownloadingPass] = useState(false);
 
-  const handleDownloadTicketPass = (ticket: PurchasedTicket) => {
-    const passText = [
-      '========================================',
-      'ECHELON TIX - OFFICIAL DIGITAL ACCESS PASS',
-      '========================================',
-      `PASS ID: ${ticket.ticketId}`,
-      `ORDER ID: ${ticket.orderId}`,
-      `STATUS: ${ticket.status.toUpperCase()}`,
-      '',
-      `EVENT: ${ticket.eventTitle}`,
-      `DATE: ${formatDate(ticket.eventDate)}`,
-      `TIME: ${ticket.eventTime}`,
-      `VENUE: ${ticket.venue}, ${ticket.city}`,
-      '',
-      `HOLDER: ${ticket.holderName}`,
-      `EMAIL: ${ticket.holderEmail}`,
-      `PHONE: ${ticket.holderPhone}`,
-      `TIER: ${ticket.tierName} (Qty: ${ticket.quantity})`,
-      `TOTAL PAID: ${formatNaira(ticket.pricePaid)}`,
-      '========================================',
-    ].join('\n');
+  const getEventTierPrices = (eventId: string) =>
+    allEvents.find((e) => e.id === eventId)?.ticketTiers.map((t) => t.price);
 
-    const blob = new Blob([passText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Echelontix-Pass-${ticket.ticketId}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const handleDownloadTicketPass = async (ticket: PurchasedTicket) => {
+    if (isDownloadingPass) return;
+    setIsDownloadingPass(true);
+    try {
+      await downloadTicketPassPdf(ticket, getEventTierPrices(ticket.eventId));
+    } catch (err) {
+      console.error('Failed to generate ticket PDF:', err);
+    } finally {
+      setIsDownloadingPass(false);
+    }
   };
 
   const handleCopyToken = (token: string) => {
@@ -394,87 +379,37 @@ export const UserDashboardPage: React.FC<UserDashboardPageProps> = ({
                 })}
               </div>
 
-              {/* Right Column: Apple-Wallet Style Flip View (5 cols) */}
+              {/* Right Column: Luxury Dynamic Digital Access Pass (5 cols) */}
               <div className="lg:col-span-5">
                 {selectedTicket && (
-                  <div className="sticky top-28 bg-linear-to-b from-[#181826] via-[#101018] to-[#0A0A0F] rounded-3xl border border-[#E5A93C]/40 p-6 shadow-2xl space-y-4">
-                    
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                      <div className="flex items-center gap-2">
-                        <span className="font-serif font-black tracking-widest text-xs text-white">ECHELONTIX PASS</span>
-                        <span className="text-[9px] px-2 py-0.5 bg-[#E5A93C]/20 text-[#FDE68A] rounded-full font-mono">
-                          VIP ACCESS
-                        </span>
-                      </div>
-                      <span className="text-xs font-mono font-bold text-zinc-400">{selectedTicket.ticketId}</span>
-                    </div>
-
-                    <div className="rounded-2xl overflow-hidden relative h-36">
-                      <img
-                        src={selectedTicket.eventImage}
-                        alt="Event"
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent flex items-end p-3">
-                        <h4 className="text-base font-bold text-white font-serif">{selectedTicket.eventTitle}</h4>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs bg-white/5 p-3.5 rounded-xl">
-                      <div>
-                        <span className="text-[10px] text-zinc-500 uppercase font-mono">Date</span>
-                        <p className="font-semibold text-white">{formatDate(selectedTicket.eventDate)}</p>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-zinc-500 uppercase font-mono">Location</span>
-                        <p className="font-semibold text-white line-clamp-1">{selectedTicket.venue}</p>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-zinc-500 uppercase font-mono">Passholder</span>
-                        <p className="font-semibold text-zinc-200">{selectedTicket.holderName}</p>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-zinc-500 uppercase font-mono">Admission Tier</span>
-                        <p className="font-semibold text-[#FDE68A]">{selectedTicket.tierName}</p>
-                      </div>
-                    </div>
-
-                    {/* QR Code Presentation */}
-                    <div className="pt-2 flex flex-col items-center justify-center text-center">
-                      <div className="bg-white p-3 rounded-2xl shadow-xl inline-block">
-                        <img
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(selectedTicket.qrCodeValue || selectedTicket.ticketId)}`}
-                          alt={`QR code for ${selectedTicket.ticketId}`}
-                          className="w-32 h-32 rounded-lg"
-                        />
-                      </div>
-                      <span className="text-[10px] text-zinc-400 font-mono mt-2 uppercase tracking-widest">
-                        Hold this screen at the gate scanner
-                      </span>
-                    </div>
+                  <div className="lg:sticky lg:top-28 space-y-4">
+                    <DigitalTicketPass
+                      ticket={selectedTicket}
+                      allTierPrices={getEventTierPrices(selectedTicket.eventId)}
+                    />
 
                     {/* Download & Copy Token Buttons */}
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex gap-2 max-w-[390px] mx-auto">
                       <Button
                         size="sm"
                         variant="glass"
-                        onClick={() => handleDownloadTicketPass(selectedTicket)}
+                        onClick={() => void handleDownloadTicketPass(selectedTicket)}
+                        isLoading={isDownloadingPass}
                         leftIcon={<Download className="w-3.5 h-3.5" />}
-                        className="flex-1 text-xs"
+                        className="flex-1 text-xs cursor-pointer whitespace-nowrap"
                       >
-                        Download Pass
+                        {isDownloadingPass ? 'Exporting PDF...' : 'Download Pass (PDF)'}
                       </Button>
                       <Button
                         size="sm"
                         variant="gold"
                         onClick={() => handleCopyToken(selectedTicket.ticketId)}
                         leftIcon={copiedToken ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        className="flex-1 text-xs font-bold"
+                        className="flex-1 text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
                         {copiedToken ? 'Token Copied' : 'Copy Token'}
                       </Button>
                     </div>
-
                   </div>
                 )}
               </div>
